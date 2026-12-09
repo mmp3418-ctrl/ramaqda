@@ -1,0 +1,374 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Pencil, Plus, Search, Trash2 } from 'lucide-react'
+import { ProductFormModal } from '@/components/products/ProductFormModal'
+import { Button } from '@/components/ui/Button'
+import { EmptyBlock, ErrorBlock, LoadingBlock } from '@/components/ui/StateBlock'
+import { useLanguage } from '@/context/LanguageContext'
+import { useToast } from '@/context/ToastContext'
+import {
+  createProduct,
+  deleteProduct,
+  listProducts,
+  updateProduct,
+} from '@/services/productService'
+import type { Product, ProductInsert } from '@/types/database'
+import { friendlyError } from '@/utils/errors'
+import { formatLyd, parseLydInput } from '@/utils/money'
+
+export function ProductsPage() {
+  const { t, locale } = useLanguage()
+  const { push } = useToast()
+  const [products, setProducts] = useState<Product[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState<'all' | 'offer' | 'featured'>('all')
+  const [modalOpen, setModalOpen] = useState(false)
+  const [editing, setEditing] = useState<Product | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<Product | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [priceDrafts, setPriceDrafts] = useState<Record<string, string>>({})
+  const [priceSaving, setPriceSaving] = useState<string | null>(null)
+  const [flagSaving, setFlagSaving] = useState<string | null>(null)
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const rows = await listProducts()
+      setProducts(rows)
+      const drafts: Record<string, string> = {}
+      for (const row of rows) drafts[row.id] = String(row.price)
+      setPriceDrafts(drafts)
+    } catch (err) {
+      setError(friendlyError(err, t('common.error')))
+    } finally {
+      setLoading(false)
+    }
+  }, [t])
+
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    return products.filter((p) => {
+      if (filter === 'offer' && !p.is_offer) return false
+      if (filter === 'featured' && !p.is_featured) return false
+      if (!q) return true
+      return (
+        p.name_ar.toLowerCase().includes(q) ||
+        p.name_en.toLowerCase().includes(q) ||
+        p.sku.toLowerCase().includes(q) ||
+        p.category_ar.toLowerCase().includes(q) ||
+        p.category_en.toLowerCase().includes(q)
+      )
+    })
+  }, [products, query, filter])
+
+  const handleSave = useCallback(
+    async (payload: ProductInsert, id?: string) => {
+      try {
+        if (id) await updateProduct(id, payload)
+        else await createProduct(payload)
+        push(t('products.saved'), 'success')
+        await load()
+      } catch (err) {
+        push(friendlyError(err, t('common.error')), 'error')
+        throw err
+      }
+    },
+    [load, push, t],
+  )
+
+  const handleDelete = useCallback(async () => {
+    if (!pendingDelete) return
+    setDeleting(true)
+    try {
+      await deleteProduct(pendingDelete.id)
+      push(t('products.deleted'), 'success')
+      setPendingDelete(null)
+      await load()
+    } catch (err) {
+      push(friendlyError(err, t('common.error')), 'error')
+    } finally {
+      setDeleting(false)
+    }
+  }, [load, pendingDelete, push, t])
+
+  const saveQuickPrice = useCallback(
+    async (product: Product) => {
+      const parsed = parseLydInput(priceDrafts[product.id] ?? '')
+      if (parsed === null) {
+        push(t('products.invalidPrice'), 'error')
+        return
+      }
+      if (parsed === product.price) return
+      setPriceSaving(product.id)
+      try {
+        await updateProduct(product.id, { price: parsed })
+        push(t('products.priceUpdated'), 'success')
+        await load()
+      } catch (err) {
+        push(friendlyError(err, t('common.error')), 'error')
+      } finally {
+        setPriceSaving(null)
+      }
+    },
+    [load, priceDrafts, push, t],
+  )
+
+  const toggleFlag = useCallback(
+    async (product: Product, key: 'is_featured' | 'is_offer' | 'is_active') => {
+      const token = `${product.id}:${key}`
+      setFlagSaving(token)
+      try {
+        await updateProduct(product.id, { [key]: !product[key] })
+        await load()
+      } catch (err) {
+        push(friendlyError(err, t('common.error')), 'error')
+      } finally {
+        setFlagSaving(null)
+      }
+    },
+    [load, push, t],
+  )
+
+  if (loading) return <LoadingBlock label={t('common.loading')} />
+  if (error) return <ErrorBlock message={error} onRetry={() => void load()} />
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative min-w-0 flex-1">
+          <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
+          <input
+            className="field-input ps-10"
+            placeholder={t('common.search')}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </div>
+        <Button
+          onClick={() => {
+            setEditing(null)
+            setModalOpen(true)
+          }}
+        >
+          <Plus className="size-4" />
+          {t('products.new')}
+        </Button>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {(
+          [
+            ['all', locale === 'ar' ? 'الكل' : 'All'],
+            ['featured', t('products.featured')],
+            ['offer', t('products.offer')],
+          ] as const
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setFilter(key)}
+            className={`min-h-10 rounded-md px-3 text-sm font-bold transition duration-200 ${
+              filter === key
+                ? 'bg-brand text-canvas'
+                : 'border border-border-subtle bg-canvas text-ink-soft hover:bg-surface-muted'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {filtered.length === 0 ? (
+        <EmptyBlock
+          title={t('products.empty')}
+          description={t('products.emptyHint')}
+          action={{
+            label: t('products.new'),
+            onClick: () => {
+              setEditing(null)
+              setModalOpen(true)
+            },
+          }}
+        />
+      ) : (
+        <div className="space-y-3">
+          {filtered.map((product) => {
+            const title =
+              locale === 'en'
+                ? product.name_en || product.name_ar
+                : product.name_ar || product.name_en
+            return (
+              <article key={product.id} className="panel overflow-hidden">
+                <div className="flex flex-col gap-3 p-3 sm:flex-row sm:items-start">
+                  <div className="h-28 w-full shrink-0 overflow-hidden rounded-lg bg-surface-muted sm:h-24 sm:w-24">
+                    {product.image_url ? (
+                      <img
+                        src={product.image_url}
+                        alt={title}
+                        className="size-full object-cover"
+                        loading="lazy"
+                      />
+                    ) : (
+                      <div className="flex size-full items-center justify-center text-xs font-bold text-muted">
+                        —
+                      </div>
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1 space-y-3">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <h3 className="truncate text-base font-extrabold text-ink">
+                          {title}
+                        </h3>
+                        <p className="mt-1 text-xs font-semibold text-muted">
+                          {product.sku || '—'} ·{' '}
+                          {locale === 'en'
+                            ? product.category_en || product.category_ar
+                            : product.category_ar || product.category_en}
+                        </p>
+                      </div>
+                      <div className="flex gap-1">
+                        <Button
+                          variant="ghost"
+                          className="min-h-10 px-2"
+                          onClick={() => {
+                            setEditing(product)
+                            setModalOpen(true)
+                          }}
+                        >
+                          <Pencil className="size-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          className="min-h-10 px-2 text-danger"
+                          onClick={() => setPendingDelete(product)}
+                        >
+                          <Trash2 className="size-4" />
+                        </Button>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-end gap-2">
+                      <label className="flex min-w-[8rem] flex-1 flex-col gap-1">
+                        <span className="text-xs font-bold text-muted">
+                          {t('products.priceQuick')}
+                        </span>
+                        <input
+                          className="field-input tabular-nums"
+                          inputMode="decimal"
+                          value={priceDrafts[product.id] ?? ''}
+                          onChange={(e) =>
+                            setPriceDrafts((prev) => ({
+                              ...prev,
+                              [product.id]: e.target.value,
+                            }))
+                          }
+                        />
+                      </label>
+                      <Button
+                        variant="secondary"
+                        loading={priceSaving === product.id}
+                        onClick={() => void saveQuickPrice(product)}
+                      >
+                        {t('products.savePrice')}
+                      </Button>
+                      <div className="ms-auto text-end">
+                        <p className="text-sm font-extrabold tabular-nums text-brand-dark">
+                          {formatLyd(product.price, locale)}
+                        </p>
+                        {product.old_price != null ? (
+                          <p className="text-xs tabular-nums text-muted line-through">
+                            {formatLyd(product.old_price, locale)}
+                          </p>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2">
+                      {(
+                        [
+                          ['is_featured', t('products.featured')],
+                          ['is_offer', t('products.offer')],
+                          ['is_active', t('common.active')],
+                        ] as const
+                      ).map(([key, label]) => {
+                        const active = product[key]
+                        const busy = flagSaving === `${product.id}:${key}`
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            disabled={busy}
+                            onClick={() => void toggleFlag(product, key)}
+                            className={`min-h-9 rounded-md px-2.5 text-xs font-bold transition duration-200 disabled:opacity-60 ${
+                              active
+                                ? 'bg-brand text-canvas'
+                                : 'border border-border-subtle bg-canvas text-ink-soft'
+                            }`}
+                          >
+                            {label}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                </div>
+              </article>
+            )
+          })}
+        </div>
+      )}
+
+      <ProductFormModal
+        open={modalOpen}
+        product={editing}
+        onClose={() => {
+          setModalOpen(false)
+          setEditing(null)
+        }}
+        onSave={handleSave}
+      />
+
+      {pendingDelete ? (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center px-4">
+          <button
+            type="button"
+            className="absolute inset-0 bg-scrim/45"
+            onClick={() => setPendingDelete(null)}
+          />
+          <div className="relative z-10 w-full max-w-sm rounded-xl border border-border-subtle bg-canvas p-5 shadow-panel">
+            <h3 className="text-base font-extrabold text-ink">
+              {t('common.delete')}
+            </h3>
+            <p className="mt-2 text-sm text-ink-soft">
+              {t('products.confirmDelete')}
+            </p>
+            <div className="mt-4 flex gap-2">
+              <Button
+                variant="danger"
+                loading={deleting}
+                className="flex-1"
+                onClick={() => void handleDelete()}
+              >
+                {t('common.delete')}
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={deleting}
+                onClick={() => setPendingDelete(null)}
+              >
+                {t('common.cancel')}
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  )
+}
