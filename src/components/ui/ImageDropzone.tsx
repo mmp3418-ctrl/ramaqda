@@ -1,8 +1,10 @@
 import { useCallback, useRef, useState } from 'react'
 import { ImagePlus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
+import { MAX_IMAGE_BYTES, validateImageFile } from '@/utils/mediaUpload'
 
 interface ImageDropzoneProps {
+  label?: string
   value: string | null
   onChange: (url: string | null) => void
   onUpload: (file: File) => Promise<string>
@@ -10,6 +12,7 @@ interface ImageDropzoneProps {
 }
 
 export function ImageDropzone({
+  label = 'رفع صورة',
   value,
   onChange,
   onUpload,
@@ -25,6 +28,7 @@ export function ImageDropzone({
       setBusy(true)
       setError(null)
       try {
+        validateImageFile(file)
         const url = await onUpload(file)
         onChange(url)
       } catch (err) {
@@ -38,7 +42,7 @@ export function ImageDropzone({
 
   return (
     <div className="flex flex-col gap-2">
-      <span className="text-sm font-bold text-ink">صورة المنتج</span>
+      <span className="text-sm font-bold text-ink">{label}</span>
       <div
         className={`relative flex min-h-40 items-center justify-center overflow-hidden rounded-lg border border-dashed border-border-strong bg-surface-muted ${
           disabled ? 'opacity-60' : ''
@@ -47,20 +51,20 @@ export function ImageDropzone({
         {value ? (
           <img
             src={value}
-            alt="معاينة المنتج"
+            alt="معاينة الصورة"
             className="absolute inset-0 size-full object-cover"
           />
         ) : (
           <div className="flex flex-col items-center gap-2 px-4 py-6 text-center text-ink-soft">
             <ImagePlus className="size-8 text-brand" />
-            <p className="text-sm font-semibold">اسحب صورة أو اختر ملفاً</p>
-            <p className="text-xs">PNG / JPG / WEBP — حتى 5MB</p>
+            <p className="text-sm font-semibold">اختر صورة من جهازك</p>
+            <p className="text-xs">PNG / JPG / WEBP — حتى 5 ميغابايت</p>
           </div>
         )}
         <input
           ref={inputRef}
           type="file"
-          accept="image/png,image/jpeg,image/webp,image/gif"
+          accept="image/*"
           className="absolute inset-0 cursor-pointer opacity-0 disabled:cursor-not-allowed"
           disabled={disabled || busy}
           onChange={(e) => {
@@ -90,6 +94,9 @@ export function ImageDropzone({
           </Button>
         ) : null}
       </div>
+      <p className="text-[11px] text-muted">
+        الحد الأقصى {(MAX_IMAGE_BYTES / (1024 * 1024)).toFixed(0)} ميغابايت — بدون رابط خارجي
+      </p>
       {error ? <p className="text-xs font-semibold text-danger">{error}</p> : null}
     </div>
   )

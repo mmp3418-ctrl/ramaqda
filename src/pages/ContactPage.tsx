@@ -18,11 +18,7 @@ import { parseIntInput } from '@/utils/money'
 
 type ContactFields = Pick<
   SiteSettings,
-  | 'whatsapp_number'
-  | 'contact_phone'
-  | 'contact_email'
-  | 'contact_address_ar'
-  | 'contact_address_en'
+  'whatsapp_number' | 'contact_phone' | 'contact_email' | 'contact_address_ar'
 >
 
 export function ContactPage() {
@@ -50,7 +46,6 @@ export function ContactPage() {
         contact_phone: site.contact_phone,
         contact_email: site.contact_email,
         contact_address_ar: site.contact_address_ar,
-        contact_address_en: site.contact_address_en,
       })
       setLinks(social)
       setDraftLinks(structuredClone(social))
@@ -90,7 +85,7 @@ export function ContactPage() {
         id: `new_${Date.now()}`,
         platform: 'other',
         label_ar: 'رابط جديد',
-        label_en: 'New link',
+        label_en: 'رابط جديد',
         value_or_url: '',
         is_active: true,
         sort_order: prev.length + 1,
@@ -103,12 +98,13 @@ export function ContactPage() {
     if (!settings || !contact) return
     setSaving(true)
     try {
+      const address = contact.contact_address_ar.trim()
       await updateSiteSettings({
         whatsapp_number: contact.whatsapp_number.trim() || '0910594676',
         contact_phone: contact.contact_phone.trim() || '0910594676',
         contact_email: contact.contact_email.trim(),
-        contact_address_ar: contact.contact_address_ar.trim(),
-        contact_address_en: contact.contact_address_en.trim(),
+        contact_address_ar: address,
+        contact_address_en: address,
       })
 
       const existingIds = new Set(links.map((l) => l.id))
@@ -121,18 +117,17 @@ export function ContactPage() {
       }
 
       for (const link of draftLinks) {
+        const label = link.label_ar.trim()
         const payload = {
           platform: link.platform.trim().toLowerCase() || 'other',
-          label_ar: link.label_ar.trim(),
-          label_en: link.label_en.trim(),
+          label_ar: label,
+          label_en: label,
           value_or_url: link.value_or_url.trim(),
           is_active: link.is_active,
           sort_order: parseIntInput(String(link.sort_order)) ?? 0,
         }
         if (!payload.value_or_url || !payload.label_ar) {
-          throw new Error(
-            'كل رابط يحتاج عنواناً ورابطاً أو رقماً صالحاً',
-          )
+          throw new Error('كل رابط يحتاج عنواناً ورابطاً أو رقماً صالحاً')
         }
         if (existingIds.has(link.id) && !link.id.startsWith('new_')) {
           await updateSocialLink(link.id, payload)
@@ -156,41 +151,34 @@ export function ContactPage() {
   if (!contact) return null
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 overflow-x-hidden">
       <section className="panel space-y-4 p-4 sm:p-5">
         <h2 className="text-base font-extrabold text-ink">{t('contact.phones')}</h2>
-        <p className="text-sm text-ink-soft">Default: 0910594676</p>
+        <p className="text-sm text-ink-soft">الافتراضي: 0910594676</p>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <TextField
-            label="WhatsApp"
+            label="واتساب"
             className="tabular-nums"
             inputMode="tel"
             value={contact.whatsapp_number}
             onChange={(e) => patchContact('whatsapp_number', e.target.value)}
           />
           <TextField
-            label="Phone"
+            label="الهاتف"
             className="tabular-nums"
             inputMode="tel"
             value={contact.contact_phone}
             onChange={(e) => patchContact('contact_phone', e.target.value)}
           />
           <TextField
-            label="Email"
+            label="البريد الإلكتروني"
             value={contact.contact_email}
             onChange={(e) => patchContact('contact_email', e.target.value)}
           />
-        </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <TextField
-            label="Address AR"
+            label="العنوان"
             value={contact.contact_address_ar}
             onChange={(e) => patchContact('contact_address_ar', e.target.value)}
-          />
-          <TextField
-            label="Address EN"
-            value={contact.contact_address_en}
-            onChange={(e) => patchContact('contact_address_en', e.target.value)}
           />
         </div>
       </section>
@@ -200,7 +188,7 @@ export function ContactPage() {
           <div>
             <h2 className="text-base font-extrabold text-ink">{t('contact.social')}</h2>
             <p className="mt-1 text-sm text-ink-soft">
-              Facebook / TikTok / WhatsApp defaults are preloaded.
+              أضف روابط فيسبوك / تيك توك / إنستغرام وغيرها
             </p>
           </div>
           <Button variant="secondary" onClick={addLink}>
@@ -217,23 +205,18 @@ export function ContactPage() {
             >
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <TextField
-                  label="Label AR"
+                  label="عنوان الرابط"
                   value={item.label_ar}
                   onChange={(e) => patchLink(index, { label_ar: e.target.value })}
                 />
                 <TextField
-                  label="Label EN"
-                  value={item.label_en}
-                  onChange={(e) => patchLink(index, { label_en: e.target.value })}
-                />
-                <TextField
-                  label="Platform"
+                  label="المنصة"
                   value={item.platform}
                   onChange={(e) => patchLink(index, { platform: e.target.value })}
                   placeholder="facebook / tiktok / whatsapp / instagram"
                 />
                 <TextField
-                  label="Sort"
+                  label="الترتيب"
                   className="tabular-nums"
                   value={String(item.sort_order)}
                   onChange={(e) =>
@@ -242,10 +225,8 @@ export function ContactPage() {
                     })
                   }
                 />
-              </div>
-              <div className="mt-3">
                 <TextField
-                  label="URL / Number"
+                  label="الرابط أو الرقم"
                   value={item.value_or_url}
                   onChange={(e) =>
                     patchLink(index, { value_or_url: e.target.value })

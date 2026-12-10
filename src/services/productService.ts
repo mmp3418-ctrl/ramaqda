@@ -1,5 +1,6 @@
-import { STORAGE_BUCKET, publicStorageUrl, supabase } from '@/lib/supabase'
+import { supabase } from '@/lib/supabase'
 import type { Product, ProductInsert, ProductUpdate } from '@/types/database'
+import { uploadMediaImage } from '@/utils/mediaUpload'
 import { roundMoney } from '@/utils/money'
 import {
   asBool,
@@ -162,48 +163,23 @@ export async function deleteProduct(id: string): Promise<void> {
   })
 }
 
-const ALLOWED_IMAGE_TYPES = new Set([
-  'image/jpeg',
-  'image/png',
-  'image/webp',
-  'image/gif',
-])
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024
-
 export async function uploadProductImage(
   file: File,
   onProgress?: (progress: number) => void,
 ): Promise<string> {
-  if (!ALLOWED_IMAGE_TYPES.has(file.type) && !file.type.startsWith('image/')) {
-    throw new Error('نوع الصورة غير مدعوم')
-  }
-  if (file.size > MAX_IMAGE_BYTES) {
-    throw new Error('حجم الصورة يتجاوز 5 ميغابايت')
-  }
+  return uploadMediaImage(file, 'products', onProgress)
+}
 
-  onProgress?.(15)
-  const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg'
-  const path = `products/${crypto.randomUUID()}.${ext}`
+export async function uploadOfferImage(
+  file: File,
+  onProgress?: (progress: number) => void,
+): Promise<string> {
+  return uploadMediaImage(file, 'offers', onProgress)
+}
 
-  const { error } = await supabase.storage.from(STORAGE_BUCKET).upload(path, file, {
-    cacheControl: '3600',
-    upsert: false,
-    contentType: file.type || 'image/jpeg',
-  })
-
-  if (error) {
-    onProgress?.(50)
-    const dataUrl = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader()
-      reader.onload = () => resolve(String(reader.result || ''))
-      reader.onerror = () =>
-        reject(new Error(error.message || 'تعذر رفع الصورة'))
-      reader.readAsDataURL(file)
-    })
-    onProgress?.(100)
-    return dataUrl
-  }
-
-  onProgress?.(100)
-  return publicStorageUrl(path)
+export async function uploadContentImage(
+  file: File,
+  onProgress?: (progress: number) => void,
+): Promise<string> {
+  return uploadMediaImage(file, 'content', onProgress)
 }

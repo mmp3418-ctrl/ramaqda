@@ -16,9 +16,7 @@ interface StatusForm {
   maintenance_mode: boolean
   maintenance_status_type: MaintenanceStatusType
   maintenance_title_ar: string
-  maintenance_title_en: string
   maintenance_message_ar: string
-  maintenance_message_en: string
 }
 
 function toForm(site: SiteSettings): StatusForm {
@@ -26,9 +24,7 @@ function toForm(site: SiteSettings): StatusForm {
     maintenance_mode: site.maintenance_mode,
     maintenance_status_type: site.maintenance_status_type,
     maintenance_title_ar: site.maintenance_title_ar,
-    maintenance_title_en: site.maintenance_title_en,
     maintenance_message_ar: site.maintenance_message_ar,
-    maintenance_message_en: site.maintenance_message_en,
   }
 }
 
@@ -87,9 +83,7 @@ export function StoreStatusPage() {
         ...prev,
         maintenance_status_type: type,
         maintenance_title_ar: preset.title_ar,
-        maintenance_title_en: preset.title_en,
         maintenance_message_ar: preset.message_ar,
-        maintenance_message_en: preset.message_en,
       }
     })
   }, [])
@@ -98,13 +92,15 @@ export function StoreStatusPage() {
     async (next: StatusForm) => {
       setSaving(true)
       try {
+        const title = next.maintenance_title_ar.trim()
+        const message = next.maintenance_message_ar.trim()
         await updateSiteSettings({
           maintenance_mode: Boolean(next.maintenance_mode),
           maintenance_status_type: next.maintenance_status_type,
-          maintenance_title_ar: next.maintenance_title_ar.trim(),
-          maintenance_title_en: next.maintenance_title_en.trim(),
-          maintenance_message_ar: next.maintenance_message_ar.trim(),
-          maintenance_message_en: next.maintenance_message_en.trim(),
+          maintenance_title_ar: title,
+          maintenance_title_en: title,
+          maintenance_message_ar: message,
+          maintenance_message_en: message,
         })
         push(t('storeStatus.saved'), 'success')
         await load()
@@ -192,52 +188,27 @@ export function StoreStatusPage() {
           ))}
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <TextField
-            label={t('storeStatus.titleAr')}
-            value={form.maintenance_title_ar}
-            onChange={(e) =>
-              setForm((prev) =>
-                prev ? { ...prev, maintenance_title_ar: e.target.value } : prev,
-              )
-            }
-          />
-          <TextField
-            label={t('storeStatus.titleEn')}
-            value={form.maintenance_title_en}
-            onChange={(e) =>
-              setForm((prev) =>
-                prev ? { ...prev, maintenance_title_en: e.target.value } : prev,
-              )
-            }
-          />
-        </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <TextAreaField
-            label={t('storeStatus.messageAr')}
-            rows={4}
-            value={form.maintenance_message_ar}
-            onChange={(e) =>
-              setForm((prev) =>
-                prev
-                  ? { ...prev, maintenance_message_ar: e.target.value }
-                  : prev,
-              )
-            }
-          />
-          <TextAreaField
-            label={t('storeStatus.messageEn')}
-            rows={4}
-            value={form.maintenance_message_en}
-            onChange={(e) =>
-              setForm((prev) =>
-                prev
-                  ? { ...prev, maintenance_message_en: e.target.value }
-                  : prev,
-              )
-            }
-          />
-        </div>
+        <TextField
+          label="عنوان رسالة الإيقاف"
+          value={form.maintenance_title_ar}
+          onChange={(e) =>
+            setForm((prev) =>
+              prev ? { ...prev, maintenance_title_ar: e.target.value } : prev,
+            )
+          }
+        />
+        <TextAreaField
+          label="نص رسالة الإيقاف"
+          rows={4}
+          value={form.maintenance_message_ar}
+          onChange={(e) =>
+            setForm((prev) =>
+              prev
+                ? { ...prev, maintenance_message_ar: e.target.value }
+                : prev,
+            )
+          }
+        />
       </section>
 
       <div className="sticky bottom-3 z-20">

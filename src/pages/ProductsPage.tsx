@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Pencil, Plus, Search, Trash2 } from 'lucide-react'
+import { FolderTree, Pencil, Plus, Search, Trash2 } from 'lucide-react'
+import { CategoriesModal } from '@/components/products/CategoriesModal'
 import { ProductFormModal } from '@/components/products/ProductFormModal'
 import { Button } from '@/components/ui/Button'
 import { EmptyBlock, ErrorBlock, LoadingBlock } from '@/components/ui/StateBlock'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
+import { listCategories } from '@/services/categoryService'
 import {
   createProduct,
   deleteProduct,
   listProducts,
   updateProduct,
 } from '@/services/productService'
-import type { Product, ProductInsert } from '@/types/database'
+import type { Category, Product, ProductInsert } from '@/types/database'
 import { friendlyError } from '@/utils/errors'
 import { formatLyd, parseLydInput } from '@/utils/money'
 
@@ -19,11 +21,13 @@ export function ProductsPage() {
   const { t, locale } = useLanguage()
   const { push } = useToast()
   const [products, setProducts] = useState<Product[]>([])
+  const [categories, setCategories] = useState<Category[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<'all' | 'offer' | 'featured'>('all')
   const [modalOpen, setModalOpen] = useState(false)
+  const [categoriesOpen, setCategoriesOpen] = useState(false)
   const [editing, setEditing] = useState<Product | null>(null)
   const [pendingDelete, setPendingDelete] = useState<Product | null>(null)
   const [deleting, setDeleting] = useState(false)
@@ -35,8 +39,9 @@ export function ProductsPage() {
     setLoading(true)
     setError(null)
     try {
-      const rows = await listProducts()
+      const [rows, cats] = await Promise.all([listProducts(), listCategories()])
       setProducts(rows)
+      setCategories(cats)
       const drafts: Record<string, string> = {}
       for (const row of rows) drafts[row.id] = String(row.price)
       setPriceDrafts(drafts)
@@ -46,6 +51,14 @@ export function ProductsPage() {
       setLoading(false)
     }
   }, [t])
+
+  const refreshCategories = useCallback(async () => {
+    try {
+      setCategories(await listCategories())
+    } catch (err) {
+      push(friendlyError(err, t('common.error')), 'error')
+    }
+  }, [push, t])
 
   useEffect(() => {
     void load()
@@ -141,7 +154,7 @@ export function ProductsPage() {
   if (error) return <ErrorBlock message={error} onRetry={() => void load()} />
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 overflow-x-hidden">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
@@ -152,21 +165,27 @@ export function ProductsPage() {
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
-        <Button
-          onClick={() => {
-            setEditing(null)
-            setModalOpen(true)
-          }}
-        >
-          <Plus className="size-4" />
-          {t('products.new')}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={() => setCategoriesOpen(true)}>
+            <FolderTree className="size-4" />
+            {t('categories.manage')}
+          </Button>
+          <Button
+            onClick={() => {
+              setEditing(null)
+              setModalOpen(true)
+            }}
+          >
+            <Plus className="size-4" />
+            {t('products.new')}
+          </Button>
+        </div>
       </div>
 
       <div className="flex flex-wrap gap-2">
         {(
           [
-            ['all', locale === 'ar' ? 'الكل' : 'All'],
+            ['all', 'الكل'],
             ['featured', t('products.featured')],
             ['offer', t('products.offer')],
           ] as const
@@ -201,10 +220,7 @@ export function ProductsPage() {
       ) : (
         <div className="space-y-3">
           {filtered.map((product) => {
-            const title =
-              locale === 'en'
-                ? product.name_en || product.name_ar
-                : product.name_ar || product.name_en
+            const title = product.name_ar || product.name_en
             return (
               <article key={product.id} className="panel overflow-hidden">
                 <div className="flex flex-col gap-3 p-3 sm:flex-row sm:items-start">
@@ -230,9 +246,7 @@ export function ProductsPage() {
                         </h3>
                         <p className="mt-1 text-xs font-semibold text-muted">
                           {product.sku || '—'} ·{' '}
-                          {locale === 'en'
-                            ? product.category_en || product.category_ar
-                            : product.category_ar || product.category_en}
+                          {product.category_ar || product.category_en || '—'}
                         </p>
                       </div>
                       <div className="flex gap-1">
@@ -330,11 +344,19 @@ export function ProductsPage() {
       <ProductFormModal
         open={modalOpen}
         product={editing}
+        categories={categories}
+        onManageCategories={() => setCategoriesOpen(true)}
         onClose={() => {
           setModalOpen(false)
           setEditing(null)
         }}
         onSave={handleSave}
+      />
+
+      <CategoriesModal
+        open={categoriesOpen}
+        onClose={() => setCategoriesOpen(false)}
+        onChanged={() => void refreshCategories()}
       />
 
       {pendingDelete ? (

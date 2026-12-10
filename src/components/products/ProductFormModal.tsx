@@ -1,28 +1,27 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { X } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
-import { TextAreaField, TextField } from '@/components/ui/Field'
+import { FieldShell, TextAreaField, TextField } from '@/components/ui/Field'
 import { ImageDropzone } from '@/components/ui/ImageDropzone'
 import { useLanguage } from '@/context/LanguageContext'
 import { uploadProductImage } from '@/services/productService'
-import type { Product, ProductInsert } from '@/types/database'
+import type { Category, Product, ProductInsert } from '@/types/database'
 import { parseIntInput, parseLydInput } from '@/utils/money'
 
 interface ProductFormModalProps {
   open: boolean
   product: Product | null
+  categories: Category[]
   onClose: () => void
   onSave: (payload: ProductInsert, id?: string) => Promise<void>
+  onManageCategories?: () => void
 }
 
 interface FormState {
   sku: string
   name_ar: string
-  name_en: string
   description_ar: string
-  description_en: string
   category_ar: string
-  category_en: string
   price: string
   old_price: string
   stock: string
@@ -33,15 +32,12 @@ interface FormState {
   sort_order: string
 }
 
-function emptyForm(): FormState {
+function emptyForm(defaultCategory = ''): FormState {
   return {
     sku: '',
     name_ar: '',
-    name_en: '',
     description_ar: '',
-    description_en: '',
-    category_ar: '',
-    category_en: '',
+    category_ar: defaultCategory,
     price: '',
     old_price: '',
     stock: '0',
@@ -57,11 +53,8 @@ function fromProduct(product: Product): FormState {
   return {
     sku: product.sku,
     name_ar: product.name_ar,
-    name_en: product.name_en,
     description_ar: product.description_ar,
-    description_en: product.description_en,
     category_ar: product.category_ar,
-    category_en: product.category_en,
     price: String(product.price),
     old_price: product.old_price == null ? '' : String(product.old_price),
     stock: String(product.stock),
@@ -76,20 +69,24 @@ function fromProduct(product: Product): FormState {
 export function ProductFormModal({
   open,
   product,
+  categories,
   onClose,
   onSave,
+  onManageCategories,
 }: ProductFormModalProps) {
-  const { t, locale } = useLanguage()
+  const { t } = useLanguage()
   const [form, setForm] = useState<FormState>(emptyForm)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     if (!open) return
-    setForm(product ? fromProduct(product) : emptyForm())
+    const active = categories.filter((c) => c.is_active)
+    const defaultCat = active[0]?.name_ar || categories[0]?.name_ar || ''
+    setForm(product ? fromProduct(product) : emptyForm(defaultCat))
     setError(null)
     setSaving(false)
-  }, [open, product])
+  }, [open, product, categories])
 
   useEffect(() => {
     if (!open) return
@@ -112,8 +109,15 @@ export function ProductFormModal({
     e.preventDefault()
     const price = parseLydInput(form.price)
     const stock = parseIntInput(form.stock || '0')
-    if (!form.name_ar.trim() && !form.name_en.trim()) {
-      setError(locale === 'ar' ? 'اسم المنتج مطلوب' : 'Product name is required')
+    const nameAr = form.name_ar.trim()
+    const categoryAr = form.category_ar.trim()
+
+    if (!nameAr) {
+      setError('اسم المنتج مطلوب')
+      return
+    }
+    if (!categoryAr) {
+      setError('اختر تصنيفاً للمنتج')
       return
     }
     if (price === null) {
@@ -127,14 +131,17 @@ export function ProductFormModal({
       return
     }
 
+    const matched = categories.find((c) => c.name_ar === categoryAr)
+    const categoryEn = matched?.name_en || categoryAr
+
     const payload: ProductInsert = {
       sku: form.sku.trim(),
-      name_ar: form.name_ar.trim(),
-      name_en: form.name_en.trim(),
+      name_ar: nameAr,
+      name_en: nameAr,
       description_ar: form.description_ar.trim(),
-      description_en: form.description_en.trim(),
-      category_ar: form.category_ar.trim(),
-      category_en: form.category_en.trim(),
+      description_en: form.description_ar.trim(),
+      category_ar: categoryAr,
+      category_en: categoryEn,
       price,
       old_price: oldPrice,
       stock: stock ?? 0,
@@ -157,6 +164,22 @@ export function ProductFormModal({
     }
   }
 
+  const selectOptions = categories.length
+    ? categories
+    : form.category_ar
+      ? [
+          {
+            id: 'legacy',
+            name_ar: form.category_ar,
+            name_en: form.category_ar,
+            is_active: true,
+            sort_order: 0,
+            created_at: '',
+            updated_at: '',
+          } satisfies Category,
+        ]
+      : []
+
   return (
     <div className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center">
       <button
@@ -173,13 +196,7 @@ export function ProductFormModal({
       >
         <div className="flex items-center justify-between gap-3 border-b border-border-subtle px-4 py-3">
           <h2 className="text-base font-extrabold text-ink">
-            {product
-              ? locale === 'ar'
-                ? 'تعديل منتج'
-                : 'Edit product'
-              : locale === 'ar'
-                ? 'إضافة منتج'
-                : 'Add product'}
+            {product ? 'تعديل منتج' : 'إضافة منتج'}
           </h2>
           <button
             type="button"
@@ -194,30 +211,65 @@ export function ProductFormModal({
         <form onSubmit={(e) => void handleSubmit(e)} className="flex min-h-0 flex-1 flex-col">
           <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <TextField label="SKU" value={form.sku} onChange={(e) => patch('sku', e.target.value)} />
               <TextField
-                label={locale === 'ar' ? 'المخزون' : 'Stock'}
+                label="رمز المنتج (SKU)"
+                value={form.sku}
+                onChange={(e) => patch('sku', e.target.value)}
+              />
+              <TextField
+                label="المخزون"
                 className="tabular-nums"
                 inputMode="numeric"
                 value={form.stock}
                 onChange={(e) => patch('stock', e.target.value)}
               />
             </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <TextField label="الاسم عربي" value={form.name_ar} onChange={(e) => patch('name_ar', e.target.value)} />
-              <TextField label="Name EN" value={form.name_en} onChange={(e) => patch('name_en', e.target.value)} />
-            </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <TextAreaField label="الوصف عربي" rows={3} value={form.description_ar} onChange={(e) => patch('description_ar', e.target.value)} />
-              <TextAreaField label="Description EN" rows={3} value={form.description_en} onChange={(e) => patch('description_en', e.target.value)} />
-            </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <TextField label="التصنيف عربي" value={form.category_ar} onChange={(e) => patch('category_ar', e.target.value)} />
-              <TextField label="Category EN" value={form.category_en} onChange={(e) => patch('category_en', e.target.value)} />
-            </div>
+
+            <TextField
+              label="اسم المنتج"
+              value={form.name_ar}
+              onChange={(e) => patch('name_ar', e.target.value)}
+              required
+            />
+            <TextAreaField
+              label="الوصف"
+              rows={3}
+              value={form.description_ar}
+              onChange={(e) => patch('description_ar', e.target.value)}
+            />
+
+            <FieldShell label="التصنيف">
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <select
+                  className="field-input flex-1"
+                  value={form.category_ar}
+                  onChange={(e) => patch('category_ar', e.target.value)}
+                  required
+                >
+                  <option value="">اختر تصنيفاً</option>
+                  {selectOptions.map((cat) => (
+                    <option key={cat.id} value={cat.name_ar}>
+                      {cat.name_ar}
+                      {!cat.is_active ? ' (متوقف)' : ''}
+                    </option>
+                  ))}
+                </select>
+                {onManageCategories ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="shrink-0"
+                    onClick={onManageCategories}
+                  >
+                    إدارة التصنيفات
+                  </Button>
+                ) : null}
+              </div>
+            </FieldShell>
+
             <div className="grid grid-cols-2 gap-3">
               <TextField
-                label={locale === 'ar' ? 'السعر (د.ل)' : 'Price (LYD)'}
+                label="السعر (د.ل)"
                 className="tabular-nums"
                 inputMode="decimal"
                 value={form.price}
@@ -225,32 +277,30 @@ export function ProductFormModal({
                 required
               />
               <TextField
-                label={locale === 'ar' ? 'السعر القديم' : 'Old price'}
+                label="السعر السابق"
                 className="tabular-nums"
                 inputMode="decimal"
                 value={form.old_price}
                 onChange={(e) => patch('old_price', e.target.value)}
               />
             </div>
+
             <TextField
-              label={locale === 'ar' ? 'ترتيب العرض' : 'Sort order'}
+              label="ترتيب العرض"
               className="tabular-nums"
               inputMode="numeric"
               value={form.sort_order}
               onChange={(e) => patch('sort_order', e.target.value)}
             />
-            <TextField
-              label={locale === 'ar' ? 'رابط الصورة' : 'Image URL'}
-              value={form.image_url}
-              onChange={(e) => patch('image_url', e.target.value)}
-              placeholder="https://"
-            />
+
             <ImageDropzone
+              label="صورة المنتج"
               value={form.image_url || null}
               onChange={(url) => patch('image_url', url || '')}
               onUpload={handleUpload}
               disabled={saving}
             />
+
             <div className="grid grid-cols-3 gap-2">
               {(
                 [

@@ -63,6 +63,27 @@ export type ProductInsert = Omit<Product, 'id' | 'created_at' | 'updated_at'> & 
 
 export type ProductUpdate = Partial<Omit<Product, 'id' | 'created_at' | 'updated_at'>>
 
+export interface Category {
+  id: string
+  name_ar: string
+  name_en: string
+  is_active: boolean
+  sort_order: number
+  created_at: string
+  updated_at: string
+}
+
+export type CategoryInsert = {
+  name_ar: string
+  name_en?: string
+  is_active?: boolean
+  sort_order?: number
+}
+
+export type CategoryUpdate = Partial<
+  Pick<Category, 'name_ar' | 'name_en' | 'is_active' | 'sort_order'>
+>
+
 export interface Offer {
   id: string
   title_ar: string

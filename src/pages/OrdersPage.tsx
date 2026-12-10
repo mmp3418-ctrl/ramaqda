@@ -34,7 +34,6 @@ type StatusFilter = 'all' | OrderStatus
 type NewCityForm = {
   regionKey: LibyaRegionKey
   city_ar: string
-  city_en: string
   delivery_fee: string
 }
 
@@ -42,7 +41,6 @@ function emptyNewCity(): NewCityForm {
   return {
     regionKey: 'western',
     city_ar: '',
-    city_en: '',
     delivery_fee: '0',
   }
 }
@@ -293,7 +291,8 @@ export function OrdersPage() {
 
   const handleCreateCity = useCallback(async () => {
     const fee = parseLydInput(newCity.delivery_fee || '0')
-    if (!newCity.city_ar.trim() || !newCity.city_en.trim()) {
+    const cityName = newCity.city_ar.trim()
+    if (!cityName) {
       push(t('orders.cityRequired'), 'error')
       return
     }
@@ -309,8 +308,8 @@ export function OrdersPage() {
         zone_key: '',
         region_ar: meta.region_ar,
         region_en: meta.region_en,
-        city_ar: newCity.city_ar.trim(),
-        city_en: newCity.city_en.trim(),
+        city_ar: cityName,
+        city_en: cityName,
         delivery_fee: fee,
         is_active: true,
         sort_order: maxSort + 1,
@@ -432,7 +431,7 @@ export function OrdersPage() {
               <p className="mb-3 text-sm font-extrabold text-ink">
                 {t('orders.addCity')}
               </p>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <label className="flex flex-col gap-1.5">
                   <span className="text-sm font-bold text-ink">
                     {t('orders.region')}
@@ -455,17 +454,10 @@ export function OrdersPage() {
                   </select>
                 </label>
                 <TextField
-                  label={t('orders.cityAr')}
+                  label="اسم المدينة"
                   value={newCity.city_ar}
                   onChange={(e) =>
                     setNewCity((prev) => ({ ...prev, city_ar: e.target.value }))
-                  }
-                />
-                <TextField
-                  label={t('orders.cityEn')}
-                  value={newCity.city_en}
-                  onChange={(e) =>
-                    setNewCity((prev) => ({ ...prev, city_en: e.target.value }))
                   }
                 />
                 <TextField
