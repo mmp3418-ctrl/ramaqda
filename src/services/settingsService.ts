@@ -7,6 +7,13 @@ import {
   type SiteSettings,
   type SiteSettingsUpdate,
 } from '@/types/database'
+import {
+  asBool,
+  asTrimmedString,
+  assertWrittenRow,
+  nowIso,
+  stripUndefined,
+} from '@/utils/persist'
 import { throwIfError } from '@/utils/supabaseError'
 import { withRetry } from '@/utils/retry'
 
@@ -25,124 +32,148 @@ function normalize(row: Record<string, unknown>): SiteSettings {
   const status = normalizeStatusType(row.maintenance_status_type)
   const preset = MAINTENANCE_PRESETS[status]
   return {
-    id: Number(row.id) || 1,
-    brand_name_ar: String(row.brand_name_ar ?? 'رمق'),
-    brand_name_en: String(row.brand_name_en ?? 'RAMAQ'),
-    hero_badge_ar: String(row.hero_badge_ar ?? ''),
-    hero_badge_en: String(row.hero_badge_en ?? ''),
-    hero_title_ar: String(row.hero_title_ar ?? ''),
-    hero_title_en: String(row.hero_title_en ?? ''),
-    hero_subtitle_ar: String(row.hero_subtitle_ar ?? ''),
-    hero_subtitle_en: String(row.hero_subtitle_en ?? ''),
-    hero_image_url: String(row.hero_image_url ?? ''),
-    about_title_ar: String(row.about_title_ar ?? ''),
-    about_title_en: String(row.about_title_en ?? ''),
-    about_body_ar: String(row.about_body_ar ?? ''),
-    about_body_en: String(row.about_body_en ?? ''),
-    about_image_url: String(row.about_image_url ?? ''),
-    whatsapp_number: String(row.whatsapp_number ?? DEFAULT_WHATSAPP),
-    contact_phone: String(row.contact_phone ?? DEFAULT_WHATSAPP),
-    contact_email: String(row.contact_email ?? ''),
-    contact_address_ar: String(row.contact_address_ar ?? ''),
-    contact_address_en: String(row.contact_address_en ?? ''),
-    maintenance_mode: Boolean(row.maintenance_mode),
+    id: Number(row.id) || SETTINGS_ID,
+    brand_name_ar: asTrimmedString(row.brand_name_ar, 'رمق'),
+    brand_name_en: asTrimmedString(row.brand_name_en, 'RAMAQ'),
+    hero_badge_ar: asTrimmedString(row.hero_badge_ar),
+    hero_badge_en: asTrimmedString(row.hero_badge_en),
+    hero_title_ar: asTrimmedString(row.hero_title_ar),
+    hero_title_en: asTrimmedString(row.hero_title_en),
+    hero_subtitle_ar: asTrimmedString(row.hero_subtitle_ar),
+    hero_subtitle_en: asTrimmedString(row.hero_subtitle_en),
+    hero_image_url: asTrimmedString(row.hero_image_url),
+    about_title_ar: asTrimmedString(row.about_title_ar),
+    about_title_en: asTrimmedString(row.about_title_en),
+    about_body_ar: asTrimmedString(row.about_body_ar),
+    about_body_en: asTrimmedString(row.about_body_en),
+    about_image_url: asTrimmedString(row.about_image_url),
+    whatsapp_number: asTrimmedString(row.whatsapp_number, DEFAULT_WHATSAPP),
+    contact_phone: asTrimmedString(row.contact_phone, DEFAULT_WHATSAPP),
+    contact_email: asTrimmedString(row.contact_email),
+    contact_address_ar: asTrimmedString(row.contact_address_ar),
+    contact_address_en: asTrimmedString(row.contact_address_en),
+    maintenance_mode: asBool(row.maintenance_mode, false),
     maintenance_status_type: status,
-    maintenance_title_ar: String(row.maintenance_title_ar ?? preset.title_ar),
-    maintenance_title_en: String(row.maintenance_title_en ?? preset.title_en),
-    maintenance_message_ar: String(
-      row.maintenance_message_ar ?? preset.message_ar,
+    maintenance_title_ar: asTrimmedString(
+      row.maintenance_title_ar,
+      preset.title_ar,
     ),
-    maintenance_message_en: String(
-      row.maintenance_message_en ?? preset.message_en,
+    maintenance_title_en: asTrimmedString(
+      row.maintenance_title_en,
+      preset.title_en,
     ),
-    updated_at: String(row.updated_at ?? ''),
+    maintenance_message_ar: asTrimmedString(
+      row.maintenance_message_ar,
+      preset.message_ar,
+    ),
+    maintenance_message_en: asTrimmedString(
+      row.maintenance_message_en,
+      preset.message_en,
+    ),
+    updated_at: asTrimmedString(row.updated_at),
   }
 }
 
 function toWritablePayload(settings: SiteSettings | SiteSettingsUpdate) {
   return {
-    brand_name_ar: String(settings.brand_name_ar ?? ''),
-    brand_name_en: String(settings.brand_name_en ?? ''),
-    hero_badge_ar: String(settings.hero_badge_ar ?? ''),
-    hero_badge_en: String(settings.hero_badge_en ?? ''),
-    hero_title_ar: String(settings.hero_title_ar ?? ''),
-    hero_title_en: String(settings.hero_title_en ?? ''),
-    hero_subtitle_ar: String(settings.hero_subtitle_ar ?? ''),
-    hero_subtitle_en: String(settings.hero_subtitle_en ?? ''),
-    hero_image_url: String(settings.hero_image_url ?? ''),
-    about_title_ar: String(settings.about_title_ar ?? ''),
-    about_title_en: String(settings.about_title_en ?? ''),
-    about_body_ar: String(settings.about_body_ar ?? ''),
-    about_body_en: String(settings.about_body_en ?? ''),
-    about_image_url: String(settings.about_image_url ?? ''),
-    whatsapp_number: String(settings.whatsapp_number ?? DEFAULT_WHATSAPP),
-    contact_phone: String(settings.contact_phone ?? DEFAULT_WHATSAPP),
-    contact_email: String(settings.contact_email ?? ''),
-    contact_address_ar: String(settings.contact_address_ar ?? ''),
-    contact_address_en: String(settings.contact_address_en ?? ''),
-    maintenance_mode: Boolean(settings.maintenance_mode),
+    brand_name_ar: asTrimmedString(settings.brand_name_ar),
+    brand_name_en: asTrimmedString(settings.brand_name_en),
+    hero_badge_ar: asTrimmedString(settings.hero_badge_ar),
+    hero_badge_en: asTrimmedString(settings.hero_badge_en),
+    hero_title_ar: asTrimmedString(settings.hero_title_ar),
+    hero_title_en: asTrimmedString(settings.hero_title_en),
+    hero_subtitle_ar: asTrimmedString(settings.hero_subtitle_ar),
+    hero_subtitle_en: asTrimmedString(settings.hero_subtitle_en),
+    hero_image_url: asTrimmedString(settings.hero_image_url),
+    about_title_ar: asTrimmedString(settings.about_title_ar),
+    about_title_en: asTrimmedString(settings.about_title_en),
+    about_body_ar: asTrimmedString(settings.about_body_ar),
+    about_body_en: asTrimmedString(settings.about_body_en),
+    about_image_url: asTrimmedString(settings.about_image_url),
+    whatsapp_number: asTrimmedString(
+      settings.whatsapp_number,
+      DEFAULT_WHATSAPP,
+    ),
+    contact_phone: asTrimmedString(settings.contact_phone, DEFAULT_WHATSAPP),
+    contact_email: asTrimmedString(settings.contact_email),
+    contact_address_ar: asTrimmedString(settings.contact_address_ar),
+    contact_address_en: asTrimmedString(settings.contact_address_en),
+    maintenance_mode: asBool(settings.maintenance_mode, false),
     maintenance_status_type: normalizeStatusType(
       settings.maintenance_status_type ?? 'maintenance',
     ),
-    maintenance_title_ar: String(settings.maintenance_title_ar ?? ''),
-    maintenance_title_en: String(settings.maintenance_title_en ?? ''),
-    maintenance_message_ar: String(settings.maintenance_message_ar ?? ''),
-    maintenance_message_en: String(settings.maintenance_message_en ?? ''),
+    maintenance_title_ar: asTrimmedString(settings.maintenance_title_ar),
+    maintenance_title_en: asTrimmedString(settings.maintenance_title_en),
+    maintenance_message_ar: asTrimmedString(settings.maintenance_message_ar),
+    maintenance_message_en: asTrimmedString(settings.maintenance_message_en),
   }
 }
 
+async function fetchSettingsRow(): Promise<SiteSettings> {
+  const { data, error } = await supabase
+    .from('site_settings')
+    .select('*')
+    .eq('id', SETTINGS_ID)
+    .maybeSingle()
+
+  throwIfError(error, 'تعذر تحميل إعدادات الموقع')
+
+  if (!data) {
+    return normalize({
+      id: SETTINGS_ID,
+      ...RAMAQ_CONTENT_DEFAULTS,
+      updated_at: '',
+    })
+  }
+
+  return normalize(data as Record<string, unknown>)
+}
+
 export async function getSiteSettings(): Promise<SiteSettings> {
-  return withRetry(async () => {
-    const { data, error } = await supabase
-      .from('site_settings')
-      .select('*')
-      .eq('id', SETTINGS_ID)
-      .maybeSingle()
-
-    throwIfError(error, 'تعذر تحميل إعدادات الموقع')
-
-    if (!data) {
-      return normalize({
-        id: SETTINGS_ID,
-        ...RAMAQ_CONTENT_DEFAULTS,
-        updated_at: '',
-      })
-    }
-
-    return normalize(data as Record<string, unknown>)
-  })
+  return withRetry(() => fetchSettingsRow())
 }
 
 /**
  * Always upserts row id=1 so settings are created/updated cleanly.
  * Partial patches are merged with the current row first.
+ * Confirms by re-reading the row after write.
  */
 export async function updateSiteSettings(
   patch: SiteSettingsUpdate,
 ): Promise<SiteSettings> {
   return withRetry(async () => {
-    const current = await getSiteSettings()
+    const current = await fetchSettingsRow()
     const merged = toWritablePayload({
       ...current,
       ...patch,
     })
 
+    const payload = stripUndefined({
+      id: SETTINGS_ID,
+      ...merged,
+      updated_at: nowIso(),
+    })
+
     const { data, error } = await supabase
       .from('site_settings')
-      .upsert(
-        {
-          id: SETTINGS_ID,
-          ...merged,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: 'id' },
-      )
+      .upsert(payload, { onConflict: 'id' })
       .select('*')
       .single()
 
-    throwIfError(error, 'تعذر حفظ إعدادات الموقع')
-    if (!data) throw new Error('تعذر حفظ إعدادات الموقع — لم يُرجع الصف')
-    return normalize(data as Record<string, unknown>)
+    assertWrittenRow(data, error, 'تعذر حفظ إعدادات الموقع')
+
+    const { data: confirmed, error: confirmError } = await supabase
+      .from('site_settings')
+      .select('*')
+      .eq('id', SETTINGS_ID)
+      .single()
+
+    const row = assertWrittenRow(
+      confirmed ?? data,
+      confirmError,
+      'تعذر التحقق من حفظ إعدادات الموقع',
+    )
+    return normalize(row as Record<string, unknown>)
   })
 }
 

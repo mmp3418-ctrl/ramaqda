@@ -202,9 +202,11 @@ export function PromotionsPage() {
       setBusyCodeId(row.id)
       try {
         await updateDiscountCode(row.id, { [key]: !row[key] })
+        push(t('promotions.codeSaved'), 'success')
         await load()
       } catch (err) {
         push(friendlyError(err, t('common.error')), 'error')
+        await load()
       } finally {
         setBusyCodeId(null)
       }

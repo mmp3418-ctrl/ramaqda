@@ -7,13 +7,18 @@ import type {
   LoyaltySettingsUpdate,
 } from '@/types/database'
 import { roundMoney } from '@/utils/money'
+import {
+  asBool,
+  asNonNegInt,
+  asTrimmedString,
+  assertWrittenRow,
+  nowIso,
+  stripUndefined,
+} from '@/utils/persist'
 import { throwIfError } from '@/utils/supabaseError'
 import { withRetry } from '@/utils/retry'
 
-function toInt(value: unknown, fallback = 0): number {
-  const n = typeof value === 'number' ? value : Number(value)
-  return Number.isFinite(n) ? Math.round(n) : fallback
-}
+const LOYALTY_ID = 1
 
 function normalizePhone(raw: string): string {
   return raw.replace(/\D/g, '')
@@ -21,28 +26,31 @@ function normalizePhone(raw: string): string {
 
 function normalizeSettings(row: Record<string, unknown>): LoyaltySettings {
   return {
-    id: Number(row.id) || 1,
-    min_redeem_points: toInt(row.min_redeem_points, 500),
-    lyd_per_100_points: roundMoney(Number(row.lyd_per_100_points) || 5),
-    points_per_10_lyd: toInt(row.points_per_10_lyd, 1),
+    id: Number(row.id) || LOYALTY_ID,
+    min_redeem_points: asNonNegInt(row.min_redeem_points, 500),
+    lyd_per_100_points: roundMoney(
+      Number(row.lyd_per_100_points) || 5,
+    ),
+    points_per_10_lyd: asNonNegInt(row.points_per_10_lyd, 1),
     is_enabled: row.is_enabled !== false,
-    updated_at: String(row.updated_at ?? ''),
+    updated_at: asTrimmedString(row.updated_at),
   }
 }
 
 function normalizeLedger(row: Record<string, unknown>): LoyaltyLedgerEntry {
   return {
-    id: String(row.id ?? ''),
-    order_ref: String(row.order_ref ?? ''),
-    customer_name: String(row.customer_name ?? ''),
-    customer_phone: String(row.customer_phone ?? ''),
+    id: asTrimmedString(row.id),
+    order_ref: asTrimmedString(row.order_ref),
+    customer_name: asTrimmedString(row.customer_name),
+    customer_phone: asTrimmedString(row.customer_phone),
     order_subtotal: roundMoney(Number(row.order_subtotal) || 0),
-    points_earned: toInt(row.points_earned),
-    points_redeemed: toInt(row.points_redeemed),
+    points_earned: asNonNegInt(row.points_earned),
+    points_redeemed: asNonNegInt(row.points_redeemed),
     discount_amount: roundMoney(Number(row.discount_amount) || 0),
-    applied_code: String(row.applied_code ?? ''),
-    status: (String(row.status || 'approved') as LoyaltyLedgerStatus) || 'approved',
-    created_at: String(row.created_at ?? ''),
+    applied_code: asTrimmedString(row.applied_code),
+    status:
+      (String(row.status || 'approved') as LoyaltyLedgerStatus) || 'approved',
+    created_at: asTrimmedString(row.created_at),
   }
 }
 
@@ -72,43 +80,47 @@ function summarize(entries: LoyaltyLedgerEntry[]): CustomerPointsSummary[] {
   return Array.from(map.values()).sort((a, b) => b.net - a.net)
 }
 
-export async function getLoyaltySettings(): Promise<LoyaltySettings> {
-  return withRetry(async () => {
-    const { data, error } = await supabase
-      .from('loyalty_settings')
-      .select('*')
-      .eq('id', 1)
-      .maybeSingle()
+async function fetchLoyaltyRow(): Promise<LoyaltySettings> {
+  const { data, error } = await supabase
+    .from('loyalty_settings')
+    .select('*')
+    .eq('id', LOYALTY_ID)
+    .maybeSingle()
 
-    throwIfError(error, 'تعذر تحميل إعدادات الولاء')
+  throwIfError(error, 'تعذر تحميل إعدادات الولاء')
 
-    if (!data) {
-      return {
-        id: 1,
-        min_redeem_points: 500,
-        lyd_per_100_points: 5,
-        points_per_10_lyd: 1,
-        is_enabled: true,
-        updated_at: '',
-      }
+  if (!data) {
+    return {
+      id: LOYALTY_ID,
+      min_redeem_points: 500,
+      lyd_per_100_points: 5,
+      points_per_10_lyd: 1,
+      is_enabled: true,
+      updated_at: '',
     }
+  }
 
-    return normalizeSettings(data as Record<string, unknown>)
-  })
+  return normalizeSettings(data as Record<string, unknown>)
+}
+
+export async function getLoyaltySettings(): Promise<LoyaltySettings> {
+  return withRetry(() => fetchLoyaltyRow())
 }
 
 export async function updateLoyaltySettings(
   patch: LoyaltySettingsUpdate,
 ): Promise<LoyaltySettings> {
   return withRetry(async () => {
-    const payload = {
-      id: 1,
-      min_redeem_points: Math.max(0, Math.round(patch.min_redeem_points)),
-      lyd_per_100_points: Math.max(0, roundMoney(patch.lyd_per_100_points)),
-      points_per_10_lyd: Math.max(0, Math.round(patch.points_per_10_lyd)),
-      is_enabled: Boolean(patch.is_enabled),
-      updated_at: new Date().toISOString(),
-    }
+    const payload = stripUndefined({
+      id: LOYALTY_ID,
+      min_redeem_points: asNonNegInt(patch.min_redeem_points, 0),
+      lyd_per_100_points: roundMoney(
+        Math.max(0, Number(patch.lyd_per_100_points) || 0),
+      ),
+      points_per_10_lyd: asNonNegInt(patch.points_per_10_lyd, 0),
+      is_enabled: asBool(patch.is_enabled, true),
+      updated_at: nowIso(),
+    })
 
     const { data, error } = await supabase
       .from('loyalty_settings')
@@ -116,9 +128,20 @@ export async function updateLoyaltySettings(
       .select('*')
       .single()
 
-    throwIfError(error, 'تعذر حفظ إعدادات الولاء')
-    if (!data) throw new Error('تعذر حفظ إعدادات الولاء — لم يُرجع الصف')
-    return normalizeSettings(data as Record<string, unknown>)
+    assertWrittenRow(data, error, 'تعذر حفظ إعدادات الولاء')
+
+    const { data: confirmed, error: confirmError } = await supabase
+      .from('loyalty_settings')
+      .select('*')
+      .eq('id', LOYALTY_ID)
+      .single()
+
+    const row = assertWrittenRow(
+      confirmed ?? data,
+      confirmError,
+      'تعذر التحقق من حفظ إعدادات الولاء',
+    )
+    return normalizeSettings(row as Record<string, unknown>)
   })
 }
 
@@ -145,9 +168,7 @@ export async function listCustomerPointsSummaries(): Promise<
   return summarize(entries)
 }
 
-export async function lookupLoyaltyByPhone(
-  phoneRaw: string,
-): Promise<{
+export async function lookupLoyaltyByPhone(phoneRaw: string): Promise<{
   entries: LoyaltyLedgerEntry[]
   summary: CustomerPointsSummary | null
 }> {

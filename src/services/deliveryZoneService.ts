@@ -4,22 +4,30 @@ import type {
   LibyaDeliveryZoneUpdate,
 } from '@/types/database'
 import { roundMoney } from '@/utils/money'
+import {
+  asBool,
+  asNonNegInt,
+  asTrimmedString,
+  assertWrittenRow,
+  nowIso,
+  stripUndefined,
+} from '@/utils/persist'
 import { throwIfError } from '@/utils/supabaseError'
 import { withRetry } from '@/utils/retry'
 import { supabase } from '@/lib/supabase'
 
 function normalizeZone(row: Record<string, unknown>): LibyaDeliveryZone {
   return {
-    id: String(row.id ?? ''),
-    zone_key: String(row.zone_key ?? ''),
-    region_ar: String(row.region_ar ?? ''),
-    region_en: String(row.region_en ?? ''),
-    city_ar: String(row.city_ar ?? ''),
-    city_en: String(row.city_en ?? ''),
+    id: asTrimmedString(row.id),
+    zone_key: asTrimmedString(row.zone_key),
+    region_ar: asTrimmedString(row.region_ar),
+    region_en: asTrimmedString(row.region_en),
+    city_ar: asTrimmedString(row.city_ar),
+    city_en: asTrimmedString(row.city_en),
     delivery_fee: roundMoney(Number(row.delivery_fee) || 0),
     is_active: row.is_active !== false,
-    sort_order: Math.round(Number(row.sort_order) || 0),
-    updated_at: String(row.updated_at ?? ''),
+    sort_order: asNonNegInt(row.sort_order),
+    updated_at: asTrimmedString(row.updated_at),
   }
 }
 
@@ -53,37 +61,50 @@ export async function updateDeliveryZone(
 ): Promise<LibyaDeliveryZone> {
   return withRetry(async () => {
     const payload: Record<string, unknown> = {
-      updated_at: new Date().toISOString(),
+      updated_at: nowIso(),
     }
 
     if (patch.delivery_fee !== undefined) {
-      payload.delivery_fee = roundMoney(Math.max(0, Number(patch.delivery_fee) || 0))
+      payload.delivery_fee = roundMoney(
+        Math.max(0, Number(patch.delivery_fee) || 0),
+      )
     }
     if (patch.is_active !== undefined) {
-      payload.is_active = Boolean(patch.is_active)
+      payload.is_active = asBool(patch.is_active, true)
     }
-    if (patch.city_ar !== undefined) payload.city_ar = String(patch.city_ar).trim()
-    if (patch.city_en !== undefined) payload.city_en = String(patch.city_en).trim()
+    if (patch.city_ar !== undefined) payload.city_ar = asTrimmedString(patch.city_ar)
+    if (patch.city_en !== undefined) payload.city_en = asTrimmedString(patch.city_en)
     if (patch.region_ar !== undefined) {
-      payload.region_ar = String(patch.region_ar).trim()
+      payload.region_ar = asTrimmedString(patch.region_ar)
     }
     if (patch.region_en !== undefined) {
-      payload.region_en = String(patch.region_en).trim()
+      payload.region_en = asTrimmedString(patch.region_en)
     }
     if (patch.sort_order !== undefined) {
-      payload.sort_order = Math.max(0, Math.round(Number(patch.sort_order) || 0))
+      payload.sort_order = asNonNegInt(patch.sort_order)
     }
 
     const { data, error } = await supabase
       .from('libya_delivery_zones')
-      .update(payload)
+      .update(stripUndefined(payload))
       .eq('id', id)
       .select('*')
       .single()
 
-    throwIfError(error, 'تعذر تحديث منطقة التوصيل')
-    if (!data) throw new Error('تعذر تحديث منطقة التوصيل — لم يُرجع الصف')
-    return normalizeZone(data as Record<string, unknown>)
+    const row = assertWrittenRow(data, error, 'تعذر تحديث منطقة التوصيل')
+
+    const { data: confirmed, error: confirmError } = await supabase
+      .from('libya_delivery_zones')
+      .select('*')
+      .eq('id', id)
+      .single()
+
+    const verified = assertWrittenRow(
+      confirmed ?? row,
+      confirmError,
+      'تعذر التحقق من تحديث منطقة التوصيل',
+    )
+    return normalizeZone(verified as Record<string, unknown>)
   })
 }
 
@@ -106,20 +127,20 @@ export async function createDeliveryZone(
 ): Promise<LibyaDeliveryZone> {
   return withRetry(async () => {
     const zoneKey =
-      String(input.zone_key || '').trim() ||
+      asTrimmedString(input.zone_key) ||
       slugifyZoneKey(input.city_en || input.city_ar)
 
-    const payload = {
+    const payload = stripUndefined({
       zone_key: zoneKey,
-      region_ar: String(input.region_ar).trim(),
-      region_en: String(input.region_en).trim(),
-      city_ar: String(input.city_ar).trim(),
-      city_en: String(input.city_en).trim(),
+      region_ar: asTrimmedString(input.region_ar),
+      region_en: asTrimmedString(input.region_en),
+      city_ar: asTrimmedString(input.city_ar),
+      city_en: asTrimmedString(input.city_en),
       delivery_fee: roundMoney(Math.max(0, Number(input.delivery_fee) || 0)),
       is_active: input.is_active !== false,
-      sort_order: Math.max(0, Math.round(Number(input.sort_order) || 0)),
-      updated_at: new Date().toISOString(),
-    }
+      sort_order: asNonNegInt(input.sort_order),
+      updated_at: nowIso(),
+    })
 
     const { data, error } = await supabase
       .from('libya_delivery_zones')
@@ -127,8 +148,7 @@ export async function createDeliveryZone(
       .select('*')
       .single()
 
-    throwIfError(error, 'تعذر إضافة المدينة')
-    if (!data) throw new Error('تعذر إضافة المدينة — لم يُرجع الصف')
-    return normalizeZone(data as Record<string, unknown>)
+    const row = assertWrittenRow(data, error, 'تعذر إضافة المدينة')
+    return normalizeZone(row as Record<string, unknown>)
   })
 }

@@ -1,6 +1,12 @@
 import type { Order, OrderItem, OrderStatus } from '@/types/database'
 import { ORDER_STATUSES } from '@/types/database'
 import { roundMoney } from '@/utils/money'
+import {
+  asNonNegInt,
+  asTrimmedString,
+  assertWrittenRow,
+  nowIso,
+} from '@/utils/persist'
 import { throwIfError } from '@/utils/supabaseError'
 import { withRetry } from '@/utils/retry'
 import { supabase } from '@/lib/supabase'
@@ -15,9 +21,9 @@ function normalizeItem(raw: unknown): OrderItem {
       row.product_id == null || row.product_id === ''
         ? null
         : String(row.product_id),
-    name_ar: String(row.name_ar ?? row.name ?? ''),
-    name_en: String(row.name_en ?? row.name ?? ''),
-    qty: Math.max(0, Math.round(Number(row.qty ?? row.quantity) || 0)),
+    name_ar: asTrimmedString(row.name_ar ?? row.name),
+    name_en: asTrimmedString(row.name_en ?? row.name),
+    qty: asNonNegInt(row.qty ?? row.quantity),
     price: roundMoney(Number(row.price ?? row.unit_price) || 0),
   }
 }
@@ -33,27 +39,27 @@ function normalizeStatus(value: unknown): OrderStatus {
 function normalizeOrder(row: Record<string, unknown>): Order {
   const itemsRaw = Array.isArray(row.items) ? row.items : []
   return {
-    id: String(row.id ?? ''),
-    order_code: String(row.order_code ?? ''),
-    customer_name: String(row.customer_name ?? ''),
-    customer_phone: String(row.customer_phone ?? ''),
-    customer_address: String(row.customer_address ?? ''),
-    notes: String(row.notes ?? ''),
+    id: asTrimmedString(row.id),
+    order_code: asTrimmedString(row.order_code),
+    customer_name: asTrimmedString(row.customer_name),
+    customer_phone: asTrimmedString(row.customer_phone),
+    customer_address: asTrimmedString(row.customer_address),
+    notes: asTrimmedString(row.notes),
     items: itemsRaw.map(normalizeItem),
     subtotal: roundMoney(Number(row.subtotal) || 0),
     discount_amount: roundMoney(Number(row.discount_amount) || 0),
     total_amount: roundMoney(Number(row.total_amount) || 0),
-    applied_code: String(row.applied_code ?? ''),
-    points_earned: Math.max(0, Math.round(Number(row.points_earned) || 0)),
-    points_redeemed: Math.max(0, Math.round(Number(row.points_redeemed) || 0)),
+    applied_code: asTrimmedString(row.applied_code),
+    points_earned: asNonNegInt(row.points_earned),
+    points_redeemed: asNonNegInt(row.points_redeemed),
     status: normalizeStatus(row.status),
-    delivery_company: String(row.delivery_company ?? ''),
-    tracking_note: String(row.tracking_note ?? ''),
-    city_ar: String(row.city_ar ?? ''),
-    city_en: String(row.city_en ?? ''),
+    delivery_company: asTrimmedString(row.delivery_company),
+    tracking_note: asTrimmedString(row.tracking_note),
+    city_ar: asTrimmedString(row.city_ar),
+    city_en: asTrimmedString(row.city_en),
     delivery_fee: roundMoney(Number(row.delivery_fee) || 0),
-    created_at: String(row.created_at ?? ''),
-    updated_at: String(row.updated_at ?? ''),
+    created_at: asTrimmedString(row.created_at),
+    updated_at: asTrimmedString(row.updated_at),
   }
 }
 
@@ -84,31 +90,25 @@ export async function updateOrderStatus(
       .from('orders')
       .update({
         status,
-        updated_at: new Date().toISOString(),
+        updated_at: nowIso(),
       })
       .eq('id', id)
       .select('*')
       .single()
 
-    throwIfError(error, 'تعذر تحديث حالة الطلب')
-    if (!data) throw new Error('تعذر تحديث حالة الطلب — لم يُرجع الصف')
-    return normalizeOrder(data as Record<string, unknown>)
-  })
-}
+    const row = assertWrittenRow(data, error, 'تعذر تحديث حالة الطلب')
 
-export async function countOrdersByStatus(): Promise<
-  Record<OrderStatus | 'all', number>
-> {
-  const orders = await listOrders()
-  const counts: Record<OrderStatus | 'all', number> = {
-    all: orders.length,
-    pending_review: 0,
-    preparing: 0,
-    out_for_delivery: 0,
-    delivered: 0,
-  }
-  for (const order of orders) {
-    counts[order.status] += 1
-  }
-  return counts
+    const { data: confirmed, error: confirmError } = await supabase
+      .from('orders')
+      .select('*')
+      .eq('id', id)
+      .single()
+
+    const verified = assertWrittenRow(
+      confirmed ?? row,
+      confirmError,
+      'تعذر التحقق من تحديث حالة الطلب',
+    )
+    return normalizeOrder(verified as Record<string, unknown>)
+  })
 }

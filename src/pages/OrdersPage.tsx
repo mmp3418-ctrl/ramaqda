@@ -251,27 +251,19 @@ export function OrdersPage() {
       }
       setSavingZoneId(id)
       try {
-        const updated = await updateDeliveryZone(id, {
+        await updateDeliveryZone(id, {
           delivery_fee: fee,
           is_active: draft.is_active,
         })
-        setZones((prev) => prev.map((z) => (z.id === id ? updated : z)))
-        setDrafts((prev) => ({
-          ...prev,
-          [id]: {
-            delivery_fee: String(updated.delivery_fee),
-            is_active: updated.is_active,
-            dirty: false,
-          },
-        }))
         push(t('orders.zoneSaved'), 'success')
+        await load()
       } catch (err) {
         push(friendlyError(err, t('common.error')), 'error')
       } finally {
         setSavingZoneId(null)
       }
     },
-    [drafts, push, t],
+    [drafts, load, push, t],
   )
 
   const saveAllDirty = useCallback(async () => {
@@ -279,40 +271,25 @@ export function OrdersPage() {
     if (pending.length === 0) return
     setBulkSaving(true)
     try {
-      const updatedRows: LibyaDeliveryZone[] = []
       for (const [id, draft] of pending) {
         const fee = parseLydInput(draft.delivery_fee)
         if (fee == null) {
           throw new Error(t('orders.invalidFee'))
         }
-        const updated = await updateDeliveryZone(id, {
+        await updateDeliveryZone(id, {
           delivery_fee: fee,
           is_active: draft.is_active,
         })
-        updatedRows.push(updated)
       }
-      setZones((prev) => {
-        const map = new Map(updatedRows.map((z) => [z.id, z]))
-        return prev.map((z) => map.get(z.id) ?? z)
-      })
-      setDrafts((prev) => {
-        const next = { ...prev }
-        for (const row of updatedRows) {
-          next[row.id] = {
-            delivery_fee: String(row.delivery_fee),
-            is_active: row.is_active,
-            dirty: false,
-          }
-        }
-        return next
-      })
       push(t('orders.zonesBulkSaved'), 'success')
+      await load()
     } catch (err) {
       push(friendlyError(err, t('common.error')), 'error')
+      await load()
     } finally {
       setBulkSaving(false)
     }
-  }, [drafts, push, t])
+  }, [drafts, load, push, t])
 
   const handleCreateCity = useCallback(async () => {
     const fee = parseLydInput(newCity.delivery_fee || '0')
@@ -328,7 +305,7 @@ export function OrdersPage() {
     setCreatingCity(true)
     try {
       const maxSort = zones.reduce((m, z) => Math.max(m, z.sort_order), 0)
-      const created = await createDeliveryZone({
+      await createDeliveryZone({
         zone_key: '',
         region_ar: meta.region_ar,
         region_en: meta.region_en,
@@ -338,42 +315,33 @@ export function OrdersPage() {
         is_active: true,
         sort_order: maxSort + 1,
       })
-      setZones((prev) => [...prev, created].sort((a, b) => a.sort_order - b.sort_order))
-      setDrafts((prev) => ({
-        ...prev,
-        [created.id]: {
-          delivery_fee: String(created.delivery_fee),
-          is_active: created.is_active,
-          dirty: false,
-        },
-      }))
       setNewCity(emptyNewCity())
       setNewCityOpen(false)
       push(t('orders.cityAdded'), 'success')
+      await load()
     } catch (err) {
       push(friendlyError(err, t('common.error')), 'error')
     } finally {
       setCreatingCity(false)
     }
-  }, [newCity, push, t, zones])
+  }, [load, newCity, push, t, zones])
 
   const handleStatusChange = useCallback(
     async (order: Order, status: OrderStatus) => {
       if (order.status === status) return
       setBusyOrderId(order.id)
       try {
-        const updated = await updateOrderStatus(order.id, status)
-        setOrders((prev) =>
-          prev.map((row) => (row.id === order.id ? updated : row)),
-        )
+        await updateOrderStatus(order.id, status)
         push(t('orders.statusUpdated'), 'success')
+        await load()
       } catch (err) {
         push(friendlyError(err, t('common.error')), 'error')
+        await load()
       } finally {
         setBusyOrderId(null)
       }
     },
-    [push, t],
+    [load, push, t],
   )
 
   if (loading) return <LoadingBlock label={t('common.loading')} />

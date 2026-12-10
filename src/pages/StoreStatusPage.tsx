@@ -94,26 +94,44 @@ export function StoreStatusPage() {
     })
   }, [])
 
+  const persistStatus = useCallback(
+    async (next: StatusForm) => {
+      setSaving(true)
+      try {
+        await updateSiteSettings({
+          maintenance_mode: Boolean(next.maintenance_mode),
+          maintenance_status_type: next.maintenance_status_type,
+          maintenance_title_ar: next.maintenance_title_ar.trim(),
+          maintenance_title_en: next.maintenance_title_en.trim(),
+          maintenance_message_ar: next.maintenance_message_ar.trim(),
+          maintenance_message_en: next.maintenance_message_en.trim(),
+        })
+        push(t('storeStatus.saved'), 'success')
+        await load()
+      } catch (err) {
+        push(friendlyError(err, t('common.error')), 'error')
+        await load()
+      } finally {
+        setSaving(false)
+      }
+    },
+    [load, push, t],
+  )
+
   const handleSave = useCallback(async () => {
     if (!form) return
-    setSaving(true)
-    try {
-      await updateSiteSettings({
-        maintenance_mode: form.maintenance_mode,
-        maintenance_status_type: form.maintenance_status_type,
-        maintenance_title_ar: form.maintenance_title_ar.trim(),
-        maintenance_title_en: form.maintenance_title_en.trim(),
-        maintenance_message_ar: form.maintenance_message_ar.trim(),
-        maintenance_message_en: form.maintenance_message_en.trim(),
-      })
-      push(t('storeStatus.saved'), 'success')
-      await load()
-    } catch (err) {
-      push(friendlyError(err, t('common.error')), 'error')
-    } finally {
-      setSaving(false)
+    await persistStatus(form)
+  }, [form, persistStatus])
+
+  const handleToggleMaintenance = useCallback(async () => {
+    if (!form || saving) return
+    const next = {
+      ...form,
+      maintenance_mode: !form.maintenance_mode,
     }
-  }, [form, load, push, t])
+    setForm(next)
+    await persistStatus(next)
+  }, [form, persistStatus, saving])
 
   if (loading) return <LoadingBlock label={t('common.loading')} />
   if (error) return <ErrorBlock message={error} onRetry={() => void load()} />
@@ -141,14 +159,9 @@ export function StoreStatusPage() {
             type="button"
             role="switch"
             aria-checked={form.maintenance_mode}
-            onClick={() =>
-              setForm((prev) =>
-                prev
-                  ? { ...prev, maintenance_mode: !prev.maintenance_mode }
-                  : prev,
-              )
-            }
-            className={`relative h-12 w-[4.5rem] shrink-0 rounded-full transition duration-200 ${
+            disabled={saving}
+            onClick={() => void handleToggleMaintenance()}
+            className={`relative h-12 w-[4.5rem] shrink-0 rounded-full transition duration-200 disabled:opacity-60 ${
               form.maintenance_mode ? 'bg-warning' : 'bg-brand'
             }`}
           >

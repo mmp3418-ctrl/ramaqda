@@ -155,6 +155,7 @@ export function ContentPage() {
       await load()
     } catch (err) {
       push(friendlyError(err, t('common.error')), 'error')
+      await load()
     } finally {
       setSaving(false)
     }
@@ -173,6 +174,7 @@ export function ContentPage() {
       await load()
     } catch (err) {
       push(friendlyError(err, t('common.error')), 'error')
+      await load()
     } finally {
       setPublishingDefaults(false)
     }
@@ -241,9 +243,11 @@ export function ContentPage() {
     async (row: Offer) => {
       try {
         await updateOffer(row.id, { is_active: !row.is_active })
+        push(t('content.offerSaved'), 'success')
         await load()
       } catch (err) {
         push(friendlyError(err, t('common.error')), 'error')
+        await load()
       }
     },
     [load, push, t],

@@ -1,72 +1,83 @@
 import { STORAGE_BUCKET, publicStorageUrl, supabase } from '@/lib/supabase'
 import type { Product, ProductInsert, ProductUpdate } from '@/types/database'
 import { roundMoney } from '@/utils/money'
+import {
+  asBool,
+  asNonNegInt,
+  asTrimmedString,
+  assertAffectedRows,
+  assertWrittenRow,
+  nowIso,
+  stripUndefined,
+} from '@/utils/persist'
 import { throwIfError } from '@/utils/supabaseError'
 import { withRetry } from '@/utils/retry'
 
 function normalizeProduct(row: Record<string, unknown>): Product {
   return {
-    id: String(row.id ?? ''),
-    sku: String(row.sku ?? ''),
-    name_ar: String(row.name_ar ?? ''),
-    name_en: String(row.name_en ?? ''),
-    description_ar: String(row.description_ar ?? ''),
-    description_en: String(row.description_en ?? ''),
-    category_ar: String(row.category_ar ?? ''),
-    category_en: String(row.category_en ?? ''),
+    id: asTrimmedString(row.id),
+    sku: asTrimmedString(row.sku),
+    name_ar: asTrimmedString(row.name_ar),
+    name_en: asTrimmedString(row.name_en),
+    description_ar: asTrimmedString(row.description_ar),
+    description_en: asTrimmedString(row.description_en),
+    category_ar: asTrimmedString(row.category_ar),
+    category_en: asTrimmedString(row.category_en),
     price: roundMoney(Number(row.price) || 0),
     old_price:
       row.old_price == null || row.old_price === ''
         ? null
         : roundMoney(Number(row.old_price) || 0),
-    stock: Math.max(0, Math.round(Number(row.stock) || 0)),
-    image_url: String(row.image_url ?? ''),
-    is_featured: Boolean(row.is_featured),
-    is_offer: Boolean(row.is_offer),
+    stock: asNonNegInt(row.stock),
+    image_url: asTrimmedString(row.image_url),
+    is_featured: asBool(row.is_featured, false),
+    is_offer: asBool(row.is_offer, false),
     is_active: row.is_active !== false,
-    sort_order: Math.round(Number(row.sort_order) || 0),
-    created_at: String(row.created_at ?? ''),
-    updated_at: String(row.updated_at ?? ''),
+    sort_order: asNonNegInt(row.sort_order),
+    created_at: asTrimmedString(row.created_at),
+    updated_at: asTrimmedString(row.updated_at),
   }
 }
 
 function toProductPayload(input: ProductInsert | ProductUpdate) {
   const payload: Record<string, unknown> = {}
 
-  if (input.sku !== undefined) payload.sku = String(input.sku).trim()
-  if (input.name_ar !== undefined) payload.name_ar = String(input.name_ar).trim()
-  if (input.name_en !== undefined) payload.name_en = String(input.name_en).trim()
+  if (input.sku !== undefined) payload.sku = asTrimmedString(input.sku)
+  if (input.name_ar !== undefined) payload.name_ar = asTrimmedString(input.name_ar)
+  if (input.name_en !== undefined) payload.name_en = asTrimmedString(input.name_en)
   if (input.description_ar !== undefined) {
-    payload.description_ar = String(input.description_ar).trim()
+    payload.description_ar = asTrimmedString(input.description_ar)
   }
   if (input.description_en !== undefined) {
-    payload.description_en = String(input.description_en).trim()
+    payload.description_en = asTrimmedString(input.description_en)
   }
   if (input.category_ar !== undefined) {
-    payload.category_ar = String(input.category_ar).trim()
+    payload.category_ar = asTrimmedString(input.category_ar)
   }
   if (input.category_en !== undefined) {
-    payload.category_en = String(input.category_en).trim()
+    payload.category_en = asTrimmedString(input.category_en)
   }
-  if (input.price !== undefined) payload.price = roundMoney(Number(input.price) || 0)
+  if (input.price !== undefined) {
+    payload.price = roundMoney(Math.max(0, Number(input.price) || 0))
+  }
   if (input.old_price !== undefined) {
     payload.old_price =
-      input.old_price == null ? null : roundMoney(Number(input.old_price) || 0)
+      input.old_price == null ? null : roundMoney(Math.max(0, Number(input.old_price) || 0))
   }
-  if (input.stock !== undefined) {
-    payload.stock = Math.max(0, Math.round(Number(input.stock) || 0))
-  }
+  if (input.stock !== undefined) payload.stock = asNonNegInt(input.stock)
   if (input.image_url !== undefined) {
-    payload.image_url = String(input.image_url || '').trim()
+    payload.image_url = asTrimmedString(input.image_url)
   }
-  if (input.is_featured !== undefined) payload.is_featured = Boolean(input.is_featured)
-  if (input.is_offer !== undefined) payload.is_offer = Boolean(input.is_offer)
-  if (input.is_active !== undefined) payload.is_active = Boolean(input.is_active)
+  if (input.is_featured !== undefined) {
+    payload.is_featured = asBool(input.is_featured, false)
+  }
+  if (input.is_offer !== undefined) payload.is_offer = asBool(input.is_offer, false)
+  if (input.is_active !== undefined) payload.is_active = asBool(input.is_active, true)
   if (input.sort_order !== undefined) {
-    payload.sort_order = Math.max(0, Math.round(Number(input.sort_order) || 0))
+    payload.sort_order = asNonNegInt(input.sort_order)
   }
 
-  return payload
+  return stripUndefined(payload)
 }
 
 export async function listProducts(): Promise<Product[]> {
@@ -85,24 +96,27 @@ export async function listProducts(): Promise<Product[]> {
 
 export async function createProduct(input: ProductInsert): Promise<Product> {
   return withRetry(async () => {
-    const payload = {
-      sku: input.sku.trim(),
-      name_ar: input.name_ar.trim(),
-      name_en: input.name_en.trim(),
-      description_ar: input.description_ar.trim(),
-      description_en: input.description_en.trim(),
-      category_ar: input.category_ar.trim(),
-      category_en: input.category_en.trim(),
-      price: roundMoney(input.price),
-      old_price: input.old_price == null ? null : roundMoney(input.old_price),
-      stock: Math.max(0, Math.round(input.stock || 0)),
-      image_url: input.image_url?.trim() || '',
-      is_featured: Boolean(input.is_featured),
-      is_offer: Boolean(input.is_offer),
+    const payload = stripUndefined({
+      sku: asTrimmedString(input.sku),
+      name_ar: asTrimmedString(input.name_ar),
+      name_en: asTrimmedString(input.name_en),
+      description_ar: asTrimmedString(input.description_ar),
+      description_en: asTrimmedString(input.description_en),
+      category_ar: asTrimmedString(input.category_ar),
+      category_en: asTrimmedString(input.category_en),
+      price: roundMoney(Math.max(0, Number(input.price) || 0)),
+      old_price:
+        input.old_price == null
+          ? null
+          : roundMoney(Math.max(0, Number(input.old_price) || 0)),
+      stock: asNonNegInt(input.stock),
+      image_url: asTrimmedString(input.image_url),
+      is_featured: asBool(input.is_featured, false),
+      is_offer: asBool(input.is_offer, false),
       is_active: input.is_active !== false,
-      sort_order: Math.max(0, Math.round(input.sort_order || 0)),
-      updated_at: new Date().toISOString(),
-    }
+      sort_order: asNonNegInt(input.sort_order),
+      updated_at: nowIso(),
+    })
 
     const { data, error } = await supabase
       .from('products')
@@ -110,9 +124,8 @@ export async function createProduct(input: ProductInsert): Promise<Product> {
       .select('*')
       .single()
 
-    throwIfError(error, 'تعذر إنشاء المنتج')
-    if (!data) throw new Error('تعذر إنشاء المنتج — لم يُرجع الصف')
-    return normalizeProduct(data as Record<string, unknown>)
+    const row = assertWrittenRow(data, error, 'تعذر إنشاء المنتج')
+    return normalizeProduct(row as Record<string, unknown>)
   })
 }
 
@@ -123,7 +136,7 @@ export async function updateProduct(
   return withRetry(async () => {
     const payload = {
       ...toProductPayload(patch),
-      updated_at: new Date().toISOString(),
+      updated_at: nowIso(),
     }
 
     const { data, error } = await supabase
@@ -133,16 +146,19 @@ export async function updateProduct(
       .select('*')
       .single()
 
-    throwIfError(error, 'تعذر تحديث المنتج')
-    if (!data) throw new Error('تعذر تحديث المنتج — لم يُرجع الصف')
-    return normalizeProduct(data as Record<string, unknown>)
+    const row = assertWrittenRow(data, error, 'تعذر تحديث المنتج')
+    return normalizeProduct(row as Record<string, unknown>)
   })
 }
 
 export async function deleteProduct(id: string): Promise<void> {
   return withRetry(async () => {
-    const { error } = await supabase.from('products').delete().eq('id', id)
-    throwIfError(error, 'تعذر حذف المنتج')
+    const { data, error } = await supabase
+      .from('products')
+      .delete()
+      .eq('id', id)
+      .select('id')
+    assertAffectedRows(data, error, 'تعذر حذف المنتج')
   })
 }
 

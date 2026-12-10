@@ -130,7 +130,9 @@ export function ContactPage() {
           sort_order: parseIntInput(String(link.sort_order)) ?? 0,
         }
         if (!payload.value_or_url || !payload.label_ar) {
-          throw new Error('Each social link needs a label and URL/number')
+          throw new Error(
+            'كل رابط يحتاج عنواناً ورابطاً أو رقماً صالحاً',
+          )
         }
         if (existingIds.has(link.id) && !link.id.startsWith('new_')) {
           await updateSocialLink(link.id, payload)
@@ -143,6 +145,7 @@ export function ContactPage() {
       await load()
     } catch (err) {
       push(friendlyError(err, t('common.error')), 'error')
+      await load()
     } finally {
       setSaving(false)
     }

@@ -125,9 +125,11 @@ export function ProductsPage() {
       setFlagSaving(token)
       try {
         await updateProduct(product.id, { [key]: !product[key] })
+        push(t('products.saved'), 'success')
         await load()
       } catch (err) {
         push(friendlyError(err, t('common.error')), 'error')
+        await load()
       } finally {
         setFlagSaving(null)
       }

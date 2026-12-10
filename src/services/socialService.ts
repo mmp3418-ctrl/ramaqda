@@ -1,18 +1,27 @@
 import { supabase } from '@/lib/supabase'
 import type { SocialLink, SocialLinkInsert } from '@/types/database'
+import {
+  asBool,
+  asNonNegInt,
+  asTrimmedString,
+  assertAffectedRows,
+  assertWrittenRow,
+  nowIso,
+  stripUndefined,
+} from '@/utils/persist'
 import { throwIfError } from '@/utils/supabaseError'
 import { withRetry } from '@/utils/retry'
 
 function normalize(row: Record<string, unknown>): SocialLink {
   return {
-    id: String(row.id ?? ''),
-    platform: String(row.platform ?? ''),
-    label_ar: String(row.label_ar ?? ''),
-    label_en: String(row.label_en ?? ''),
-    value_or_url: String(row.value_or_url ?? ''),
+    id: asTrimmedString(row.id),
+    platform: asTrimmedString(row.platform),
+    label_ar: asTrimmedString(row.label_ar),
+    label_en: asTrimmedString(row.label_en),
+    value_or_url: asTrimmedString(row.value_or_url),
     is_active: row.is_active !== false,
-    sort_order: Math.round(Number(row.sort_order) || 0),
-    created_at: String(row.created_at ?? ''),
+    sort_order: asNonNegInt(row.sort_order),
+    created_at: asTrimmedString(row.created_at),
   }
 }
 
@@ -32,22 +41,22 @@ export async function createSocialLink(
   input: SocialLinkInsert,
 ): Promise<SocialLink> {
   return withRetry(async () => {
-    const payload = {
-      platform: input.platform.trim().toLowerCase() || 'other',
-      label_ar: input.label_ar.trim(),
-      label_en: input.label_en.trim(),
-      value_or_url: input.value_or_url.trim(),
+    const payload = stripUndefined({
+      platform: asTrimmedString(input.platform).toLowerCase() || 'other',
+      label_ar: asTrimmedString(input.label_ar),
+      label_en: asTrimmedString(input.label_en),
+      value_or_url: asTrimmedString(input.value_or_url),
       is_active: input.is_active !== false,
-      sort_order: Math.max(0, Math.round(input.sort_order || 0)),
-    }
+      sort_order: asNonNegInt(input.sort_order),
+      updated_at: nowIso(),
+    })
     const { data, error } = await supabase
       .from('social_links')
       .insert(payload)
       .select('*')
       .single()
-    throwIfError(error, 'تعذر إضافة الرابط')
-    if (!data) throw new Error('تعذر إضافة الرابط — لم يُرجع الصف')
-    return normalize(data as Record<string, unknown>)
+    const row = assertWrittenRow(data, error, 'تعذر إضافة الرابط')
+    return normalize(row as Record<string, unknown>)
   })
 }
 
@@ -56,35 +65,38 @@ export async function updateSocialLink(
   patch: Partial<SocialLinkInsert>,
 ): Promise<SocialLink> {
   return withRetry(async () => {
-    const next: Record<string, unknown> = {}
+    const next: Record<string, unknown> = { updated_at: nowIso() }
     if (patch.platform !== undefined) {
-      next.platform = patch.platform.trim().toLowerCase() || 'other'
+      next.platform = asTrimmedString(patch.platform).toLowerCase() || 'other'
     }
-    if (patch.label_ar !== undefined) next.label_ar = patch.label_ar.trim()
-    if (patch.label_en !== undefined) next.label_en = patch.label_en.trim()
+    if (patch.label_ar !== undefined) next.label_ar = asTrimmedString(patch.label_ar)
+    if (patch.label_en !== undefined) next.label_en = asTrimmedString(patch.label_en)
     if (patch.value_or_url !== undefined) {
-      next.value_or_url = patch.value_or_url.trim()
+      next.value_or_url = asTrimmedString(patch.value_or_url)
     }
-    if (patch.is_active !== undefined) next.is_active = Boolean(patch.is_active)
+    if (patch.is_active !== undefined) next.is_active = asBool(patch.is_active, true)
     if (patch.sort_order !== undefined) {
-      next.sort_order = Math.max(0, Math.round(patch.sort_order || 0))
+      next.sort_order = asNonNegInt(patch.sort_order)
     }
 
     const { data, error } = await supabase
       .from('social_links')
-      .update(next)
+      .update(stripUndefined(next))
       .eq('id', id)
       .select('*')
       .single()
-    throwIfError(error, 'تعذر تحديث الرابط')
-    if (!data) throw new Error('تعذر تحديث الرابط — لم يُرجع الصف')
-    return normalize(data as Record<string, unknown>)
+    const row = assertWrittenRow(data, error, 'تعذر تحديث الرابط')
+    return normalize(row as Record<string, unknown>)
   })
 }
 
 export async function deleteSocialLink(id: string): Promise<void> {
   return withRetry(async () => {
-    const { error } = await supabase.from('social_links').delete().eq('id', id)
-    throwIfError(error, 'تعذر حذف الرابط')
+    const { data, error } = await supabase
+      .from('social_links')
+      .delete()
+      .eq('id', id)
+      .select('id')
+    assertAffectedRows(data, error, 'تعذر حذف الرابط')
   })
 }

@@ -2,6 +2,14 @@ import { supabase } from '@/lib/supabase'
 import type { DiscountCode, DiscountCodeInsert } from '@/types/database'
 import { isCodeExpired } from '@/utils/discountStatus'
 import { roundMoney } from '@/utils/money'
+import {
+  asBool,
+  asTrimmedString,
+  assertAffectedRows,
+  assertWrittenRow,
+  nowIso,
+  stripUndefined,
+} from '@/utils/persist'
 import { throwIfError } from '@/utils/supabaseError'
 import { withRetry } from '@/utils/retry'
 
@@ -12,18 +20,18 @@ function normalizeCode(code: string): string {
 function normalize(row: Record<string, unknown>): DiscountCode {
   const typeRaw = String(row.discount_type ?? 'percent').toLowerCase()
   return {
-    id: String(row.id ?? ''),
-    code: String(row.code ?? ''),
+    id: asTrimmedString(row.id),
+    code: asTrimmedString(row.code),
     discount_type: typeRaw.includes('fixed') ? 'fixed' : 'percent',
     discount_value: roundMoney(Number(row.discount_value) || 0),
     min_order_amount: roundMoney(Number(row.min_order_amount) || 0),
-    is_published: Boolean(row.is_published),
+    is_published: asBool(row.is_published, false),
     is_active: row.is_active !== false,
     expires_at: row.expires_at ? String(row.expires_at) : null,
-    is_used: Boolean(row.is_used),
+    is_used: asBool(row.is_used, false),
     used_at: row.used_at ? String(row.used_at) : null,
-    used_by_phone: String(row.used_by_phone ?? ''),
-    created_at: String(row.created_at ?? ''),
+    used_by_phone: asTrimmedString(row.used_by_phone),
+    created_at: asTrimmedString(row.created_at),
   }
 }
 
@@ -49,10 +57,13 @@ export async function listDiscountCodes(): Promise<DiscountCode[]> {
       normalize(row as Record<string, unknown>),
     )
     await syncExpiredCodes(rows)
-    return rows.map((row) =>
-      isCodeExpired(row) && !row.is_used
-        ? { ...row, is_used: true, is_active: false }
-        : row,
+    const { data: fresh, error: freshError } = await supabase
+      .from('discount_codes')
+      .select('*')
+      .order('created_at', { ascending: false })
+    throwIfError(freshError, 'تعذر تحميل أكواد الخصم')
+    return (fresh ?? data ?? []).map((row) =>
+      normalize(row as Record<string, unknown>),
     )
   })
 }
@@ -68,8 +79,9 @@ async function syncExpiredCodes(rows: DiscountCode[]): Promise<void> {
         .update({
           is_used: true,
           is_active: false,
-          used_at: row.used_at || new Date().toISOString(),
+          used_at: row.used_at || nowIso(),
           used_by_phone: row.used_by_phone || '',
+          updated_at: nowIso(),
         })
         .eq('id', row.id)
       if (error) {
@@ -84,26 +96,28 @@ export async function createDiscountCode(
 ): Promise<DiscountCode> {
   validate(input)
   return withRetry(async () => {
-    const payload = {
+    const payload = stripUndefined({
       code: normalizeCode(input.code),
       discount_type: input.discount_type,
-      discount_value: roundMoney(input.discount_value),
-      min_order_amount: roundMoney(Math.max(0, input.min_order_amount || 0)),
-      is_published: Boolean(input.is_published),
+      discount_value: roundMoney(Math.max(0, Number(input.discount_value) || 0)),
+      min_order_amount: roundMoney(
+        Math.max(0, Number(input.min_order_amount) || 0),
+      ),
+      is_published: asBool(input.is_published, false),
       is_active: input.is_active !== false,
-      expires_at: input.expires_at,
+      expires_at: input.expires_at || null,
       is_used: false,
       used_at: null,
       used_by_phone: '',
-    }
+      updated_at: nowIso(),
+    })
     const { data, error } = await supabase
       .from('discount_codes')
       .insert(payload)
       .select('*')
       .single()
-    throwIfError(error, 'تعذر إنشاء كود الخصم')
-    if (!data) throw new Error('تعذر إنشاء كود الخصم — لم يُرجع الصف')
-    return normalize(data as Record<string, unknown>)
+    const row = assertWrittenRow(data, error, 'تعذر إنشاء كود الخصم')
+    return normalize(row as Record<string, unknown>)
   })
 }
 
@@ -112,35 +126,38 @@ export async function updateDiscountCode(
   patch: Partial<DiscountCodeInsert>,
 ): Promise<DiscountCode> {
   return withRetry(async () => {
-    const next: Record<string, unknown> = {}
+    const next: Record<string, unknown> = { updated_at: nowIso() }
     if (patch.code !== undefined) next.code = normalizeCode(patch.code)
     if (patch.discount_type !== undefined) next.discount_type = patch.discount_type
     if (patch.discount_value !== undefined) {
-      next.discount_value = roundMoney(patch.discount_value)
+      next.discount_value = roundMoney(
+        Math.max(0, Number(patch.discount_value) || 0),
+      )
     }
     if (patch.min_order_amount !== undefined) {
-      next.min_order_amount = roundMoney(Math.max(0, patch.min_order_amount))
+      next.min_order_amount = roundMoney(
+        Math.max(0, Number(patch.min_order_amount) || 0),
+      )
     }
     if (patch.is_published !== undefined) {
-      next.is_published = Boolean(patch.is_published)
+      next.is_published = asBool(patch.is_published, false)
     }
-    if (patch.is_active !== undefined) next.is_active = Boolean(patch.is_active)
-    if (patch.expires_at !== undefined) next.expires_at = patch.expires_at
-    if (patch.is_used !== undefined) next.is_used = Boolean(patch.is_used)
+    if (patch.is_active !== undefined) next.is_active = asBool(patch.is_active, true)
+    if (patch.expires_at !== undefined) next.expires_at = patch.expires_at || null
+    if (patch.is_used !== undefined) next.is_used = asBool(patch.is_used, false)
     if (patch.used_at !== undefined) next.used_at = patch.used_at
     if (patch.used_by_phone !== undefined) {
-      next.used_by_phone = patch.used_by_phone
+      next.used_by_phone = asTrimmedString(patch.used_by_phone)
     }
 
     const { data, error } = await supabase
       .from('discount_codes')
-      .update(next)
+      .update(stripUndefined(next))
       .eq('id', id)
       .select('*')
       .single()
-    throwIfError(error, 'تعذر تحديث كود الخصم')
-    if (!data) throw new Error('تعذر تحديث كود الخصم — لم يُرجع الصف')
-    return normalize(data as Record<string, unknown>)
+    const row = assertWrittenRow(data, error, 'تعذر تحديث كود الخصم')
+    return normalize(row as Record<string, unknown>)
   })
 }
 
@@ -154,15 +171,15 @@ export async function markDiscountCodeUsed(
       .update({
         is_used: true,
         is_active: false,
-        used_at: new Date().toISOString(),
+        used_at: nowIso(),
         used_by_phone: phone.replace(/\D/g, ''),
+        updated_at: nowIso(),
       })
       .eq('id', id)
       .select('*')
       .single()
-    throwIfError(error, 'تعذر تعليم الكود كمستخدم')
-    if (!data) throw new Error('تعذر تعليم الكود كمستخدم — لم يُرجع الصف')
-    return normalize(data as Record<string, unknown>)
+    const row = assertWrittenRow(data, error, 'تعذر تعليم الكود كمستخدم')
+    return normalize(row as Record<string, unknown>)
   })
 }
 
@@ -175,19 +192,23 @@ export async function resetDiscountCodeUsage(id: string): Promise<DiscountCode> 
         used_at: null,
         used_by_phone: '',
         is_active: true,
+        updated_at: nowIso(),
       })
       .eq('id', id)
       .select('*')
       .single()
-    throwIfError(error, 'تعذر إعادة تفعيل الكود')
-    if (!data) throw new Error('تعذر إعادة تفعيل الكود — لم يُرجع الصف')
-    return normalize(data as Record<string, unknown>)
+    const row = assertWrittenRow(data, error, 'تعذر إعادة تفعيل الكود')
+    return normalize(row as Record<string, unknown>)
   })
 }
 
 export async function deleteDiscountCode(id: string): Promise<void> {
   return withRetry(async () => {
-    const { error } = await supabase.from('discount_codes').delete().eq('id', id)
-    throwIfError(error, 'تعذر حذف كود الخصم')
+    const { data, error } = await supabase
+      .from('discount_codes')
+      .delete()
+      .eq('id', id)
+      .select('id')
+    assertAffectedRows(data, error, 'تعذر حذف كود الخصم')
   })
 }
