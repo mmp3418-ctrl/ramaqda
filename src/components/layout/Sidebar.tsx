@@ -1,5 +1,6 @@
 import { NavLink } from 'react-router-dom'
 import {
+  ClipboardList,
   FileText,
   Gift,
   LayoutDashboard,
@@ -23,6 +24,7 @@ const links: Array<{
   { to: '/content', icon: FileText, key: 'nav.content' },
   { to: '/contact', icon: PhoneCall, key: 'nav.contact' },
   { to: '/promotions', icon: Gift, key: 'nav.promotions' },
+  { to: '/orders', icon: ClipboardList, key: 'nav.orders' },
   { to: '/store-status', icon: ShieldAlert, key: 'nav.storeStatus' },
 ]
 

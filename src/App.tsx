@@ -5,6 +5,7 @@ import { ThemeProvider } from '@/context/ThemeContext'
 import { ToastProvider } from '@/context/ToastContext'
 import { ContactPage } from '@/pages/ContactPage'
 import { ContentPage } from '@/pages/ContentPage'
+import { OrdersPage } from '@/pages/OrdersPage'
 import { OverviewPage } from '@/pages/OverviewPage'
 import { ProductsPage } from '@/pages/ProductsPage'
 import { PromotionsPage } from '@/pages/PromotionsPage'
@@ -23,6 +24,7 @@ export default function App() {
                 <Route path="content" element={<ContentPage />} />
                 <Route path="contact" element={<ContactPage />} />
                 <Route path="promotions" element={<PromotionsPage />} />
+                <Route path="orders" element={<OrdersPage />} />
                 <Route path="store-status" element={<StoreStatusPage />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Route>

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   ArrowLeft,
+  ClipboardList,
   FileText,
   Gift,
   Package,
@@ -13,6 +14,7 @@ import { useLanguage } from '@/context/LanguageContext'
 import { listDiscountCodes } from '@/services/discountService'
 import { getLoyaltySettings } from '@/services/loyaltyService'
 import { listOffers } from '@/services/offerService'
+import { listOrders } from '@/services/orderService'
 import { listProducts } from '@/services/productService'
 import { getSiteSettings } from '@/services/settingsService'
 import { listSocialLinks } from '@/services/socialService'
@@ -24,6 +26,7 @@ interface Stats {
   offers: number
   codes: number
   social: number
+  orders: number
   whatsapp: string
   loyaltyOn: boolean
   maintenance: boolean
@@ -39,7 +42,7 @@ export function OverviewPage() {
     setLoading(true)
     setError(null)
     try {
-      const [products, offers, codes, social, settings, loyalty] =
+      const [products, offers, codes, social, settings, loyalty, orders] =
         await Promise.all([
           listProducts(),
           listOffers(),
@@ -47,6 +50,7 @@ export function OverviewPage() {
           listSocialLinks(),
           getSiteSettings(),
           getLoyaltySettings(),
+          listOrders(),
         ])
       setStats({
         products: products.length,
@@ -54,6 +58,7 @@ export function OverviewPage() {
         codes: codes.filter((c) => getDiscountBadgeState(c) === 'available')
           .length,
         social: social.filter((s) => s.is_active).length,
+        orders: orders.length,
         whatsapp: settings.whatsapp_number || '0910594676',
         loyaltyOn: loyalty.is_enabled,
         maintenance: settings.maintenance_mode,
@@ -99,6 +104,13 @@ export function OverviewPage() {
         hint: t('content.about'),
         to: '/promotions',
         icon: FileText,
+      },
+      {
+        label: t('nav.orders'),
+        value: String(stats.orders),
+        hint: t('orders.listSubtitle'),
+        to: '/orders',
+        icon: ClipboardList,
       },
       {
         label: t('nav.storeStatus'),

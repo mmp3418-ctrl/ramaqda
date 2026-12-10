@@ -161,6 +161,108 @@ export interface CustomerPointsSummary {
   last_at: string
 }
 
+export type OrderStatus =
+  | 'pending_review'
+  | 'preparing'
+  | 'out_for_delivery'
+  | 'delivered'
+
+export const ORDER_STATUSES: OrderStatus[] = [
+  'pending_review',
+  'preparing',
+  'out_for_delivery',
+  'delivered',
+]
+
+export interface OrderItem {
+  product_id?: string | null
+  name_ar: string
+  name_en: string
+  qty: number
+  price: number
+}
+
+export interface Order {
+  id: string
+  order_code: string
+  customer_name: string
+  customer_phone: string
+  customer_address: string
+  notes: string
+  items: OrderItem[]
+  subtotal: number
+  discount_amount: number
+  total_amount: number
+  applied_code: string
+  points_earned: number
+  points_redeemed: number
+  status: OrderStatus
+  delivery_company: string
+  tracking_note: string
+  city_ar: string
+  city_en: string
+  delivery_fee: number
+  created_at: string
+  updated_at: string
+}
+
+export type OrderStatusUpdate = {
+  status: OrderStatus
+}
+
+export interface LibyaDeliveryZone {
+  id: string
+  zone_key: string
+  region_ar: string
+  region_en: string
+  city_ar: string
+  city_en: string
+  delivery_fee: number
+  is_active: boolean
+  sort_order: number
+  updated_at: string
+}
+
+export type LibyaDeliveryZoneUpdate = Partial<
+  Pick<LibyaDeliveryZone, 'delivery_fee' | 'is_active' | 'city_ar' | 'city_en' | 'region_ar' | 'region_en' | 'sort_order'>
+>
+
+export type LibyaDeliveryZoneInsert = {
+  zone_key: string
+  region_ar: string
+  region_en: string
+  city_ar: string
+  city_en: string
+  delivery_fee: number
+  is_active?: boolean
+  sort_order?: number
+}
+
+export const LIBYA_REGIONS = [
+  {
+    key: 'western',
+    region_ar: 'المنطقة الغربية',
+    region_en: 'Western Region',
+  },
+  {
+    key: 'eastern',
+    region_ar: 'المنطقة الشرقية',
+    region_en: 'Eastern Region',
+  },
+  {
+    key: 'central',
+    region_ar: 'المنطقة الوسطى',
+    region_en: 'Central Region',
+  },
+  {
+    key: 'southern',
+    region_ar: 'المنطقة الجنوبية',
+    region_en: 'Southern Region',
+  },
+] as const
+
+export type LibyaRegionKey = (typeof LIBYA_REGIONS)[number]['key']
+
 export const DEFAULT_WHATSAPP = '0910594676'
 export const DEFAULT_FACEBOOK =
   'https://www.facebook.com/share/1EEbhbyPF6/'

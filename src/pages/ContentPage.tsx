@@ -6,12 +6,20 @@ import { EmptyBlock, ErrorBlock, LoadingBlock } from '@/components/ui/StateBlock
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
 import {
+  isSiteContentEmpty,
+  withContentDefaults,
+} from '@/data/siteDefaults'
+import {
   createOffer,
   deleteOffer,
   listOffers,
   updateOffer,
 } from '@/services/offerService'
-import { getSiteSettings, updateSiteSettings } from '@/services/settingsService'
+import {
+  getSiteSettings,
+  publishDefaultSiteContent,
+  updateSiteSettings,
+} from '@/services/settingsService'
 import type { Offer, OfferInsert, SiteSettings } from '@/types/database'
 import { friendlyError } from '@/utils/errors'
 import { parseLydInput } from '@/utils/money'
@@ -81,6 +89,8 @@ export function ContentPage() {
   const [offers, setOffers] = useState<Offer[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [publishingDefaults, setPublishingDefaults] = useState(false)
+  const [showDefaultsHint, setShowDefaultsHint] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const [offerModal, setOfferModal] = useState(false)
@@ -93,10 +103,13 @@ export function ContentPage() {
     setLoading(true)
     setError(null)
     try {
-      const [site, offerRows] = await Promise.all([
+      const [siteRaw, offerRows] = await Promise.all([
         getSiteSettings(),
         listOffers(),
       ])
+      const empty = isSiteContentEmpty(siteRaw)
+      const site = withContentDefaults(siteRaw)
+      setShowDefaultsHint(empty)
       setSettings({
         brand_name_ar: site.brand_name_ar,
         brand_name_en: site.brand_name_en,
@@ -138,11 +151,30 @@ export function ContentPage() {
     try {
       await updateSiteSettings(settings)
       push(t('content.saved'), 'success')
+      setShowDefaultsHint(false)
       await load()
     } catch (err) {
       push(friendlyError(err, t('common.error')), 'error')
     } finally {
       setSaving(false)
+    }
+  }, [load, push, settings, t])
+
+  const handlePublishDefaults = useCallback(async () => {
+    setPublishingDefaults(true)
+    try {
+      if (settings) {
+        await updateSiteSettings(settings)
+      } else {
+        await publishDefaultSiteContent()
+      }
+      push(t('content.saved'), 'success')
+      setShowDefaultsHint(false)
+      await load()
+    } catch (err) {
+      push(friendlyError(err, t('common.error')), 'error')
+    } finally {
+      setPublishingDefaults(false)
     }
   }, [load, push, settings, t])
 
@@ -223,6 +255,12 @@ export function ContentPage() {
 
   return (
     <div className="space-y-4">
+      {showDefaultsHint ? (
+        <div className="panel border-brand/40 bg-brand-soft px-4 py-3 text-sm font-semibold text-ink">
+          {t('content.defaultsHint')}
+        </div>
+      ) : null}
+
       <section className="panel space-y-4 p-4 sm:p-5">
         <h2 className="text-base font-extrabold text-ink">{t('content.hero')}</h2>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -253,8 +291,21 @@ export function ContentPage() {
         <TextField label="About image URL" value={settings.about_image_url} onChange={(e) => patchSettings('about_image_url', e.target.value)} />
       </section>
 
-      <div className="sticky bottom-3 z-20">
-        <Button className="w-full shadow-panel sm:w-auto" loading={saving} onClick={() => void handleSaveSettings()}>
+      <div className="sticky bottom-3 z-20 flex flex-col gap-2 sm:flex-row">
+        <Button
+          className="w-full shadow-panel sm:w-auto"
+          loading={publishingDefaults || saving}
+          onClick={() => void handlePublishDefaults()}
+        >
+          {t('content.publishDefaults')}
+        </Button>
+        <Button
+          variant="secondary"
+          className="w-full sm:w-auto"
+          loading={saving}
+          disabled={publishingDefaults}
+          onClick={() => void handleSaveSettings()}
+        >
           {t('common.save')}
         </Button>
       </div>

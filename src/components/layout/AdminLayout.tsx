@@ -18,6 +18,10 @@ const titles: Record<
     title: 'promotions.title',
     subtitle: 'promotions.subtitle',
   },
+  '/orders': {
+    title: 'orders.title',
+    subtitle: 'orders.subtitle',
+  },
   '/store-status': {
     title: 'storeStatus.title',
     subtitle: 'storeStatus.subtitle',

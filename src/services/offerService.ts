@@ -1,11 +1,8 @@
 import { supabase } from '@/lib/supabase'
 import type { Offer, OfferInsert, OfferUpdate } from '@/types/database'
 import { roundMoney } from '@/utils/money'
+import { throwIfError } from '@/utils/supabaseError'
 import { withRetry } from '@/utils/retry'
-
-function asError(error: { message: string } | null, fallback: string): Error {
-  return new Error(error?.message || fallback)
-}
 
 function normalize(row: Record<string, unknown>): Offer {
   return {
@@ -29,7 +26,7 @@ export async function listOffers(): Promise<Offer[]> {
       .from('offers')
       .select('*')
       .order('created_at', { ascending: false })
-    if (error) throw asError(error, 'Failed to load offers')
+    throwIfError(error, 'تعذر تحميل العروض')
     return (data ?? []).map((row) => normalize(row as Record<string, unknown>))
   })
 }
@@ -52,24 +49,35 @@ export async function createOffer(input: OfferInsert): Promise<Offer> {
       .insert(payload)
       .select('*')
       .single()
-    if (error) throw asError(error, 'Failed to create offer')
+    throwIfError(error, 'تعذر إنشاء العرض')
+    if (!data) throw new Error('تعذر إنشاء العرض — لم يُرجع الصف')
     return normalize(data as Record<string, unknown>)
   })
 }
 
 export async function updateOffer(id: string, patch: OfferUpdate): Promise<Offer> {
   return withRetry(async () => {
-    const next: Record<string, unknown> = { ...patch }
-    if (typeof patch.discount_percent === 'number') {
+    const next: Record<string, unknown> = {}
+    if (patch.title_ar !== undefined) next.title_ar = patch.title_ar.trim()
+    if (patch.title_en !== undefined) next.title_en = patch.title_en.trim()
+    if (patch.subtitle_ar !== undefined) next.subtitle_ar = patch.subtitle_ar.trim()
+    if (patch.subtitle_en !== undefined) next.subtitle_en = patch.subtitle_en.trim()
+    if (patch.badge_ar !== undefined) next.badge_ar = patch.badge_ar.trim()
+    if (patch.badge_en !== undefined) next.badge_en = patch.badge_en.trim()
+    if (patch.image_url !== undefined) next.image_url = patch.image_url.trim()
+    if (patch.discount_percent !== undefined) {
       next.discount_percent = roundMoney(Math.max(0, patch.discount_percent))
     }
+    if (patch.is_active !== undefined) next.is_active = Boolean(patch.is_active)
+
     const { data, error } = await supabase
       .from('offers')
       .update(next)
       .eq('id', id)
       .select('*')
       .single()
-    if (error) throw asError(error, 'Failed to update offer')
+    throwIfError(error, 'تعذر تحديث العرض')
+    if (!data) throw new Error('تعذر تحديث العرض — لم يُرجع الصف')
     return normalize(data as Record<string, unknown>)
   })
 }
@@ -77,6 +85,6 @@ export async function updateOffer(id: string, patch: OfferUpdate): Promise<Offer
 export async function deleteOffer(id: string): Promise<void> {
   return withRetry(async () => {
     const { error } = await supabase.from('offers').delete().eq('id', id)
-    if (error) throw asError(error, 'Failed to delete offer')
+    throwIfError(error, 'تعذر حذف العرض')
   })
 }

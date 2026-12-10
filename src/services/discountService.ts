@@ -2,11 +2,8 @@ import { supabase } from '@/lib/supabase'
 import type { DiscountCode, DiscountCodeInsert } from '@/types/database'
 import { isCodeExpired } from '@/utils/discountStatus'
 import { roundMoney } from '@/utils/money'
+import { throwIfError } from '@/utils/supabaseError'
 import { withRetry } from '@/utils/retry'
-
-function asError(error: { message: string } | null, fallback: string): Error {
-  return new Error(error?.message || fallback)
-}
 
 function normalizeCode(code: string): string {
   return code.trim().toUpperCase().replace(/\s+/g, '')
@@ -31,13 +28,13 @@ function normalize(row: Record<string, unknown>): DiscountCode {
 }
 
 function validate(input: DiscountCodeInsert): void {
-  if (!normalizeCode(input.code)) throw new Error('Code is required')
+  if (!normalizeCode(input.code)) throw new Error('أدخل كود الخصم')
   if (input.discount_type === 'percent') {
     if (input.discount_value <= 0 || input.discount_value > 100) {
-      throw new Error('Percent must be between 1 and 100')
+      throw new Error('نسبة الخصم يجب أن تكون بين 1 و 100')
     }
   } else if (input.discount_value <= 0) {
-    throw new Error('Fixed discount must be greater than 0')
+    throw new Error('قيمة الخصم يجب أن تكون أكبر من صفر')
   }
 }
 
@@ -47,11 +44,10 @@ export async function listDiscountCodes(): Promise<DiscountCode[]> {
       .from('discount_codes')
       .select('*')
       .order('created_at', { ascending: false })
-    if (error) throw asError(error, 'Failed to load discount codes')
+    throwIfError(error, 'تعذر تحميل أكواد الخصم')
     const rows = (data ?? []).map((row) =>
       normalize(row as Record<string, unknown>),
     )
-    // Auto-mark date-expired codes as inactive/used so storefront stops accepting them
     await syncExpiredCodes(rows)
     return rows.map((row) =>
       isCodeExpired(row) && !row.is_used
@@ -67,18 +63,17 @@ async function syncExpiredCodes(rows: DiscountCode[]): Promise<void> {
 
   await Promise.all(
     expired.map(async (row) => {
-      try {
-        await supabase
-          .from('discount_codes')
-          .update({
-            is_used: true,
-            is_active: false,
-            used_at: row.used_at || new Date().toISOString(),
-            used_by_phone: row.used_by_phone || '',
-          })
-          .eq('id', row.id)
-      } catch {
-        /* best-effort sync */
+      const { error } = await supabase
+        .from('discount_codes')
+        .update({
+          is_used: true,
+          is_active: false,
+          used_at: row.used_at || new Date().toISOString(),
+          used_by_phone: row.used_by_phone || '',
+        })
+        .eq('id', row.id)
+      if (error) {
+        console.error('Failed to sync expired discount code', row.id, error)
       }
     }),
   )
@@ -106,7 +101,8 @@ export async function createDiscountCode(
       .insert(payload)
       .select('*')
       .single()
-    if (error) throw asError(error, 'Failed to create discount code')
+    throwIfError(error, 'تعذر إنشاء كود الخصم')
+    if (!data) throw new Error('تعذر إنشاء كود الخصم — لم يُرجع الصف')
     return normalize(data as Record<string, unknown>)
   })
 }
@@ -116,21 +112,34 @@ export async function updateDiscountCode(
   patch: Partial<DiscountCodeInsert>,
 ): Promise<DiscountCode> {
   return withRetry(async () => {
-    const next: Record<string, unknown> = { ...patch }
-    if (typeof patch.code === 'string') next.code = normalizeCode(patch.code)
-    if (typeof patch.discount_value === 'number') {
+    const next: Record<string, unknown> = {}
+    if (patch.code !== undefined) next.code = normalizeCode(patch.code)
+    if (patch.discount_type !== undefined) next.discount_type = patch.discount_type
+    if (patch.discount_value !== undefined) {
       next.discount_value = roundMoney(patch.discount_value)
     }
-    if (typeof patch.min_order_amount === 'number') {
+    if (patch.min_order_amount !== undefined) {
       next.min_order_amount = roundMoney(Math.max(0, patch.min_order_amount))
     }
+    if (patch.is_published !== undefined) {
+      next.is_published = Boolean(patch.is_published)
+    }
+    if (patch.is_active !== undefined) next.is_active = Boolean(patch.is_active)
+    if (patch.expires_at !== undefined) next.expires_at = patch.expires_at
+    if (patch.is_used !== undefined) next.is_used = Boolean(patch.is_used)
+    if (patch.used_at !== undefined) next.used_at = patch.used_at
+    if (patch.used_by_phone !== undefined) {
+      next.used_by_phone = patch.used_by_phone
+    }
+
     const { data, error } = await supabase
       .from('discount_codes')
       .update(next)
       .eq('id', id)
       .select('*')
       .single()
-    if (error) throw asError(error, 'Failed to update discount code')
+    throwIfError(error, 'تعذر تحديث كود الخصم')
+    if (!data) throw new Error('تعذر تحديث كود الخصم — لم يُرجع الصف')
     return normalize(data as Record<string, unknown>)
   })
 }
@@ -151,7 +160,8 @@ export async function markDiscountCodeUsed(
       .eq('id', id)
       .select('*')
       .single()
-    if (error) throw asError(error, 'Failed to mark discount code as used')
+    throwIfError(error, 'تعذر تعليم الكود كمستخدم')
+    if (!data) throw new Error('تعذر تعليم الكود كمستخدم — لم يُرجع الصف')
     return normalize(data as Record<string, unknown>)
   })
 }
@@ -169,7 +179,8 @@ export async function resetDiscountCodeUsage(id: string): Promise<DiscountCode> 
       .eq('id', id)
       .select('*')
       .single()
-    if (error) throw asError(error, 'Failed to reset discount code')
+    throwIfError(error, 'تعذر إعادة تفعيل الكود')
+    if (!data) throw new Error('تعذر إعادة تفعيل الكود — لم يُرجع الصف')
     return normalize(data as Record<string, unknown>)
   })
 }
@@ -177,6 +188,6 @@ export async function resetDiscountCodeUsage(id: string): Promise<DiscountCode> 
 export async function deleteDiscountCode(id: string): Promise<void> {
   return withRetry(async () => {
     const { error } = await supabase.from('discount_codes').delete().eq('id', id)
-    if (error) throw asError(error, 'Failed to delete discount code')
+    throwIfError(error, 'تعذر حذف كود الخصم')
   })
 }

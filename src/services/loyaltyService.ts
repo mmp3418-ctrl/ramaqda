@@ -7,11 +7,8 @@ import type {
   LoyaltySettingsUpdate,
 } from '@/types/database'
 import { roundMoney } from '@/utils/money'
+import { throwIfError } from '@/utils/supabaseError'
 import { withRetry } from '@/utils/retry'
-
-function asError(error: { message: string } | null, fallback: string): Error {
-  return new Error(error?.message || fallback)
-}
 
 function toInt(value: unknown, fallback = 0): number {
   const n = typeof value === 'number' ? value : Number(value)
@@ -81,8 +78,21 @@ export async function getLoyaltySettings(): Promise<LoyaltySettings> {
       .from('loyalty_settings')
       .select('*')
       .eq('id', 1)
-      .single()
-    if (error) throw asError(error, 'Failed to load loyalty settings')
+      .maybeSingle()
+
+    throwIfError(error, 'تعذر تحميل إعدادات الولاء')
+
+    if (!data) {
+      return {
+        id: 1,
+        min_redeem_points: 500,
+        lyd_per_100_points: 5,
+        points_per_10_lyd: 1,
+        is_enabled: true,
+        updated_at: '',
+      }
+    }
+
     return normalizeSettings(data as Record<string, unknown>)
   })
 }
@@ -92,19 +102,22 @@ export async function updateLoyaltySettings(
 ): Promise<LoyaltySettings> {
   return withRetry(async () => {
     const payload = {
+      id: 1,
       min_redeem_points: Math.max(0, Math.round(patch.min_redeem_points)),
       lyd_per_100_points: Math.max(0, roundMoney(patch.lyd_per_100_points)),
       points_per_10_lyd: Math.max(0, Math.round(patch.points_per_10_lyd)),
       is_enabled: Boolean(patch.is_enabled),
       updated_at: new Date().toISOString(),
     }
+
     const { data, error } = await supabase
       .from('loyalty_settings')
-      .update(payload)
-      .eq('id', 1)
+      .upsert(payload, { onConflict: 'id' })
       .select('*')
       .single()
-    if (error) throw asError(error, 'Failed to update loyalty settings')
+
+    throwIfError(error, 'تعذر حفظ إعدادات الولاء')
+    if (!data) throw new Error('تعذر حفظ إعدادات الولاء — لم يُرجع الصف')
     return normalizeSettings(data as Record<string, unknown>)
   })
 }
@@ -118,7 +131,7 @@ export async function listLoyaltyLedger(
       .select('*')
       .order('created_at', { ascending: false })
       .limit(limit)
-    if (error) throw asError(error, 'Failed to load loyalty ledger')
+    throwIfError(error, 'تعذر تحميل سجل الولاء')
     return (data ?? []).map((row) =>
       normalizeLedger(row as Record<string, unknown>),
     )
@@ -139,7 +152,7 @@ export async function lookupLoyaltyByPhone(
   summary: CustomerPointsSummary | null
 }> {
   const phone = normalizePhone(phoneRaw)
-  if (!phone) throw new Error('Enter a phone number')
+  if (!phone) throw new Error('أدخل رقم الهاتف')
 
   return withRetry(async () => {
     const { data, error } = await supabase
@@ -147,7 +160,7 @@ export async function lookupLoyaltyByPhone(
       .select('*')
       .ilike('customer_phone', `%${phone}%`)
       .order('created_at', { ascending: false })
-    if (error) throw asError(error, 'Failed to lookup loyalty ledger')
+    throwIfError(error, 'تعذر البحث في سجل الولاء')
 
     const entries = (data ?? []).map((row) =>
       normalizeLedger(row as Record<string, unknown>),
@@ -155,9 +168,12 @@ export async function lookupLoyaltyByPhone(
     const summaries = summarize(entries)
     return {
       entries,
-      summary: summaries.find((s) => s.phone.endsWith(phone) || phone.endsWith(s.phone))
-        ?? summaries[0]
-        ?? null,
+      summary:
+        summaries.find(
+          (s) => s.phone.endsWith(phone) || phone.endsWith(s.phone),
+        ) ??
+        summaries[0] ??
+        null,
     }
   })
 }

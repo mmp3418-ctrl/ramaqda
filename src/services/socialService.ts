@@ -1,10 +1,7 @@
 import { supabase } from '@/lib/supabase'
 import type { SocialLink, SocialLinkInsert } from '@/types/database'
+import { throwIfError } from '@/utils/supabaseError'
 import { withRetry } from '@/utils/retry'
-
-function asError(error: { message: string } | null, fallback: string): Error {
-  return new Error(error?.message || fallback)
-}
 
 function normalize(row: Record<string, unknown>): SocialLink {
   return {
@@ -26,7 +23,7 @@ export async function listSocialLinks(): Promise<SocialLink[]> {
       .select('*')
       .order('sort_order', { ascending: true })
       .order('created_at', { ascending: true })
-    if (error) throw asError(error, 'Failed to load social links')
+    throwIfError(error, 'تعذر تحميل روابط التواصل')
     return (data ?? []).map((row) => normalize(row as Record<string, unknown>))
   })
 }
@@ -48,7 +45,8 @@ export async function createSocialLink(
       .insert(payload)
       .select('*')
       .single()
-    if (error) throw asError(error, 'Failed to create social link')
+    throwIfError(error, 'تعذر إضافة الرابط')
+    if (!data) throw new Error('تعذر إضافة الرابط — لم يُرجع الصف')
     return normalize(data as Record<string, unknown>)
   })
 }
@@ -58,17 +56,28 @@ export async function updateSocialLink(
   patch: Partial<SocialLinkInsert>,
 ): Promise<SocialLink> {
   return withRetry(async () => {
-    const next: Record<string, unknown> = { ...patch }
-    if (typeof patch.platform === 'string') {
-      next.platform = patch.platform.trim().toLowerCase()
+    const next: Record<string, unknown> = {}
+    if (patch.platform !== undefined) {
+      next.platform = patch.platform.trim().toLowerCase() || 'other'
     }
+    if (patch.label_ar !== undefined) next.label_ar = patch.label_ar.trim()
+    if (patch.label_en !== undefined) next.label_en = patch.label_en.trim()
+    if (patch.value_or_url !== undefined) {
+      next.value_or_url = patch.value_or_url.trim()
+    }
+    if (patch.is_active !== undefined) next.is_active = Boolean(patch.is_active)
+    if (patch.sort_order !== undefined) {
+      next.sort_order = Math.max(0, Math.round(patch.sort_order || 0))
+    }
+
     const { data, error } = await supabase
       .from('social_links')
       .update(next)
       .eq('id', id)
       .select('*')
       .single()
-    if (error) throw asError(error, 'Failed to update social link')
+    throwIfError(error, 'تعذر تحديث الرابط')
+    if (!data) throw new Error('تعذر تحديث الرابط — لم يُرجع الصف')
     return normalize(data as Record<string, unknown>)
   })
 }
@@ -76,6 +85,6 @@ export async function updateSocialLink(
 export async function deleteSocialLink(id: string): Promise<void> {
   return withRetry(async () => {
     const { error } = await supabase.from('social_links').delete().eq('id', id)
-    if (error) throw asError(error, 'Failed to delete social link')
+    throwIfError(error, 'تعذر حذف الرابط')
   })
 }

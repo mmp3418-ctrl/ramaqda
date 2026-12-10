@@ -1,11 +1,8 @@
 import { STORAGE_BUCKET, publicStorageUrl, supabase } from '@/lib/supabase'
 import type { Product, ProductInsert, ProductUpdate } from '@/types/database'
 import { roundMoney } from '@/utils/money'
+import { throwIfError } from '@/utils/supabaseError'
 import { withRetry } from '@/utils/retry'
-
-function asError(error: { message: string } | null, fallback: string): Error {
-  return new Error(error?.message || fallback)
-}
 
 function normalizeProduct(row: Record<string, unknown>): Product {
   return {
@@ -33,6 +30,45 @@ function normalizeProduct(row: Record<string, unknown>): Product {
   }
 }
 
+function toProductPayload(input: ProductInsert | ProductUpdate) {
+  const payload: Record<string, unknown> = {}
+
+  if (input.sku !== undefined) payload.sku = String(input.sku).trim()
+  if (input.name_ar !== undefined) payload.name_ar = String(input.name_ar).trim()
+  if (input.name_en !== undefined) payload.name_en = String(input.name_en).trim()
+  if (input.description_ar !== undefined) {
+    payload.description_ar = String(input.description_ar).trim()
+  }
+  if (input.description_en !== undefined) {
+    payload.description_en = String(input.description_en).trim()
+  }
+  if (input.category_ar !== undefined) {
+    payload.category_ar = String(input.category_ar).trim()
+  }
+  if (input.category_en !== undefined) {
+    payload.category_en = String(input.category_en).trim()
+  }
+  if (input.price !== undefined) payload.price = roundMoney(Number(input.price) || 0)
+  if (input.old_price !== undefined) {
+    payload.old_price =
+      input.old_price == null ? null : roundMoney(Number(input.old_price) || 0)
+  }
+  if (input.stock !== undefined) {
+    payload.stock = Math.max(0, Math.round(Number(input.stock) || 0))
+  }
+  if (input.image_url !== undefined) {
+    payload.image_url = String(input.image_url || '').trim()
+  }
+  if (input.is_featured !== undefined) payload.is_featured = Boolean(input.is_featured)
+  if (input.is_offer !== undefined) payload.is_offer = Boolean(input.is_offer)
+  if (input.is_active !== undefined) payload.is_active = Boolean(input.is_active)
+  if (input.sort_order !== undefined) {
+    payload.sort_order = Math.max(0, Math.round(Number(input.sort_order) || 0))
+  }
+
+  return payload
+}
+
 export async function listProducts(): Promise<Product[]> {
   return withRetry(async () => {
     const { data, error } = await supabase
@@ -40,8 +76,10 @@ export async function listProducts(): Promise<Product[]> {
       .select('*')
       .order('sort_order', { ascending: true })
       .order('created_at', { ascending: false })
-    if (error) throw asError(error, 'Failed to load products')
-    return (data ?? []).map((row) => normalizeProduct(row as Record<string, unknown>))
+    throwIfError(error, 'تعذر تحميل المنتجات')
+    return (data ?? []).map((row) =>
+      normalizeProduct(row as Record<string, unknown>),
+    )
   })
 }
 
@@ -63,13 +101,17 @@ export async function createProduct(input: ProductInsert): Promise<Product> {
       is_offer: Boolean(input.is_offer),
       is_active: input.is_active !== false,
       sort_order: Math.max(0, Math.round(input.sort_order || 0)),
+      updated_at: new Date().toISOString(),
     }
+
     const { data, error } = await supabase
       .from('products')
       .insert(payload)
       .select('*')
       .single()
-    if (error) throw asError(error, 'Failed to create product')
+
+    throwIfError(error, 'تعذر إنشاء المنتج')
+    if (!data) throw new Error('تعذر إنشاء المنتج — لم يُرجع الصف')
     return normalizeProduct(data as Record<string, unknown>)
   })
 }
@@ -79,25 +121,20 @@ export async function updateProduct(
   patch: ProductUpdate,
 ): Promise<Product> {
   return withRetry(async () => {
-    const next: Record<string, unknown> = {
-      ...patch,
+    const payload = {
+      ...toProductPayload(patch),
       updated_at: new Date().toISOString(),
     }
-    if (typeof patch.price === 'number') next.price = roundMoney(patch.price)
-    if (patch.old_price !== undefined) {
-      next.old_price =
-        patch.old_price == null ? null : roundMoney(patch.old_price)
-    }
-    if (typeof patch.stock === 'number') {
-      next.stock = Math.max(0, Math.round(patch.stock))
-    }
+
     const { data, error } = await supabase
       .from('products')
-      .update(next)
+      .update(payload)
       .eq('id', id)
       .select('*')
       .single()
-    if (error) throw asError(error, 'Failed to update product')
+
+    throwIfError(error, 'تعذر تحديث المنتج')
+    if (!data) throw new Error('تعذر تحديث المنتج — لم يُرجع الصف')
     return normalizeProduct(data as Record<string, unknown>)
   })
 }
@@ -105,7 +142,7 @@ export async function updateProduct(
 export async function deleteProduct(id: string): Promise<void> {
   return withRetry(async () => {
     const { error } = await supabase.from('products').delete().eq('id', id)
-    if (error) throw asError(error, 'Failed to delete product')
+    throwIfError(error, 'تعذر حذف المنتج')
   })
 }
 
@@ -122,10 +159,10 @@ export async function uploadProductImage(
   onProgress?: (progress: number) => void,
 ): Promise<string> {
   if (!ALLOWED_IMAGE_TYPES.has(file.type) && !file.type.startsWith('image/')) {
-    throw new Error('Unsupported image type')
+    throw new Error('نوع الصورة غير مدعوم')
   }
   if (file.size > MAX_IMAGE_BYTES) {
-    throw new Error('Image exceeds 5MB')
+    throw new Error('حجم الصورة يتجاوز 5 ميغابايت')
   }
 
   onProgress?.(15)
@@ -139,12 +176,12 @@ export async function uploadProductImage(
   })
 
   if (error) {
-    // Fallback: data URL so admin still works without a storage bucket
     onProgress?.(50)
     const dataUrl = await new Promise<string>((resolve, reject) => {
       const reader = new FileReader()
       reader.onload = () => resolve(String(reader.result || ''))
-      reader.onerror = () => reject(new Error(error.message || 'Upload failed'))
+      reader.onerror = () =>
+        reject(new Error(error.message || 'تعذر رفع الصورة'))
       reader.readAsDataURL(file)
     })
     onProgress?.(100)
