@@ -9,19 +9,24 @@ import {
   createDiscountCode,
   deleteDiscountCode,
   listDiscountCodes,
+  markDiscountCodeUsed,
+  resetDiscountCodeUsage,
   updateDiscountCode,
 } from '@/services/discountService'
 import {
   getLoyaltySettings,
+  listCustomerPointsSummaries,
   lookupLoyaltyByPhone,
   updateLoyaltySettings,
 } from '@/services/loyaltyService'
 import type {
+  CustomerPointsSummary,
   DiscountCode,
   DiscountType,
   LoyaltyLedgerEntry,
   LoyaltySettings,
 } from '@/types/database'
+import { getDiscountBadgeState } from '@/utils/discountStatus'
 import { friendlyError } from '@/utils/errors'
 import { formatLyd, parseIntInput, parseLydInput } from '@/utils/money'
 
@@ -64,6 +69,7 @@ export function PromotionsPage() {
   const { push } = useToast()
   const [codes, setCodes] = useState<DiscountCode[]>([])
   const [loyalty, setLoyalty] = useState<LoyaltySettings | null>(null)
+  const [summaries, setSummaries] = useState<CustomerPointsSummary[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -73,6 +79,7 @@ export function PromotionsPage() {
   const [savingCode, setSavingCode] = useState(false)
   const [pendingDelete, setPendingDelete] = useState<DiscountCode | null>(null)
   const [deleting, setDeleting] = useState(false)
+  const [busyCodeId, setBusyCodeId] = useState<string | null>(null)
 
   const [minRedeem, setMinRedeem] = useState('500')
   const [lydPer100, setLydPer100] = useState('5')
@@ -84,18 +91,22 @@ export function PromotionsPage() {
   const [lookupBusy, setLookupBusy] = useState(false)
   const [lookupTried, setLookupTried] = useState(false)
   const [lookupEntries, setLookupEntries] = useState<LoyaltyLedgerEntry[]>([])
-  const [netPoints, setNetPoints] = useState(0)
+  const [lookupSummary, setLookupSummary] = useState<CustomerPointsSummary | null>(
+    null,
+  )
 
   const load = useCallback(async () => {
     setLoading(true)
     setError(null)
     try {
-      const [discountRows, loyaltyRow] = await Promise.all([
+      const [discountRows, loyaltyRow, pointRows] = await Promise.all([
         listDiscountCodes(),
         getLoyaltySettings(),
+        listCustomerPointsSummaries(),
       ])
       setCodes(discountRows)
       setLoyalty(loyaltyRow)
+      setSummaries(pointRows)
       setMinRedeem(String(loyaltyRow.min_redeem_points))
       setLydPer100(String(loyaltyRow.lyd_per_100_points))
       setPointsPer10(String(loyaltyRow.points_per_10_lyd))
@@ -112,9 +123,27 @@ export function PromotionsPage() {
   }, [load])
 
   const publishedCount = useMemo(
-    () => codes.filter((c) => c.is_published && c.is_active).length,
+    () =>
+      codes.filter((c) => getDiscountBadgeState(c) === 'available').length,
     [codes],
   )
+
+  const badgeLabel = useCallback(
+    (code: DiscountCode) => {
+      const state = getDiscountBadgeState(code)
+      if (state === 'available') return t('promotions.codeAvailable')
+      if (state === 'used_or_expired') return t('promotions.codeUsedExpired')
+      return t('promotions.codeUnpublished')
+    },
+    [t],
+  )
+
+  const badgeClass = useCallback((code: DiscountCode) => {
+    const state = getDiscountBadgeState(code)
+    if (state === 'available') return 'bg-brand text-canvas'
+    if (state === 'used_or_expired') return 'bg-danger/90 text-canvas'
+    return 'border border-border-subtle bg-canvas text-ink-soft'
+  }, [])
 
   const handleSaveCode = useCallback(async () => {
     const value = parseLydInput(form.discount_value)
@@ -132,7 +161,9 @@ export function PromotionsPage() {
         min_order_amount: minOrder,
         is_published: form.is_published,
         is_active: form.is_active,
-        expires_at: form.expires_at ? new Date(form.expires_at).toISOString() : null,
+        expires_at: form.expires_at
+          ? new Date(`${form.expires_at}T23:59:59`).toISOString()
+          : null,
       }
       if (editing) await updateDiscountCode(editing.id, payload)
       else await createDiscountCode(payload)
@@ -164,11 +195,50 @@ export function PromotionsPage() {
 
   const toggleFlags = useCallback(
     async (row: DiscountCode, key: 'is_active' | 'is_published') => {
+      if (row.is_used || getDiscountBadgeState(row) === 'used_or_expired') {
+        push(t('promotions.codeUsedExpired'), 'info')
+        return
+      }
+      setBusyCodeId(row.id)
       try {
         await updateDiscountCode(row.id, { [key]: !row[key] })
         await load()
       } catch (err) {
         push(friendlyError(err, t('common.error')), 'error')
+      } finally {
+        setBusyCodeId(null)
+      }
+    },
+    [load, push, t],
+  )
+
+  const handleMarkUsed = useCallback(
+    async (row: DiscountCode) => {
+      setBusyCodeId(row.id)
+      try {
+        await markDiscountCodeUsed(row.id)
+        push(t('promotions.codeSaved'), 'success')
+        await load()
+      } catch (err) {
+        push(friendlyError(err, t('common.error')), 'error')
+      } finally {
+        setBusyCodeId(null)
+      }
+    },
+    [load, push, t],
+  )
+
+  const handleResetUsage = useCallback(
+    async (row: DiscountCode) => {
+      setBusyCodeId(row.id)
+      try {
+        await resetDiscountCodeUsage(row.id)
+        push(t('promotions.codeSaved'), 'success')
+        await load()
+      } catch (err) {
+        push(friendlyError(err, t('common.error')), 'error')
+      } finally {
+        setBusyCodeId(null)
       }
     },
     [load, push, t],
@@ -205,7 +275,7 @@ export function PromotionsPage() {
     try {
       const result = await lookupLoyaltyByPhone(lookupPhone)
       setLookupEntries(result.entries)
-      setNetPoints(result.netPoints)
+      setLookupSummary(result.summary)
       if (result.entries.length === 0) push(t('promotions.noPoints'), 'info')
     } catch (err) {
       push(friendlyError(err, t('common.error')), 'error')
@@ -224,7 +294,7 @@ export function PromotionsPage() {
           <div>
             <h2 className="text-base font-extrabold text-ink">{t('promotions.codes')}</h2>
             <p className="mt-1 text-sm text-ink-soft">
-              {publishedCount} {t('common.published')}
+              {publishedCount} {t('promotions.codeAvailable')}
             </p>
           </div>
           <Button
@@ -249,7 +319,7 @@ export function PromotionsPage() {
                 className="rounded-lg border border-border-subtle bg-surface-muted p-3"
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
+                  <div className="min-w-0">
                     <p className="text-base font-extrabold tracking-wide text-ink">
                       {row.code}
                     </p>
@@ -258,9 +328,22 @@ export function PromotionsPage() {
                         ? `${row.discount_value}%`
                         : formatLyd(row.discount_value, locale)}
                       {row.min_order_amount > 0
-                        ? ` · min ${formatLyd(row.min_order_amount, locale)}`
+                        ? ` · ${formatLyd(row.min_order_amount, locale)}`
                         : ''}
                     </p>
+                    {row.is_used || row.used_by_phone ? (
+                      <p className="mt-1 text-xs text-muted">
+                        {t('promotions.usedBy')}:{' '}
+                        <span className="tabular-nums">
+                          {row.used_by_phone || '—'}
+                        </span>
+                        {row.used_at
+                          ? ` · ${new Date(row.used_at).toLocaleString(
+                              locale === 'ar' ? 'ar-LY' : 'en-LY',
+                            )}`
+                          : ''}
+                      </p>
+                    ) : null}
                   </div>
                   <div className="flex gap-1">
                     <Button
@@ -283,13 +366,20 @@ export function PromotionsPage() {
                     </Button>
                   </div>
                 </div>
+
                 <div className="mt-3 flex flex-wrap gap-2">
+                  <span
+                    className={`inline-flex min-h-9 items-center rounded-md px-2.5 text-xs font-bold ${badgeClass(row)}`}
+                  >
+                    {badgeLabel(row)}
+                  </span>
                   <button
                     type="button"
+                    disabled={busyCodeId === row.id}
                     onClick={() => void toggleFlags(row, 'is_published')}
-                    className={`min-h-9 rounded-md px-2.5 text-xs font-bold ${
+                    className={`min-h-9 rounded-md px-2.5 text-xs font-bold disabled:opacity-60 ${
                       row.is_published
-                        ? 'bg-brand text-canvas'
+                        ? 'bg-brand-bright text-canvas'
                         : 'border border-border-subtle bg-canvas text-ink-soft'
                     }`}
                   >
@@ -297,15 +387,35 @@ export function PromotionsPage() {
                   </button>
                   <button
                     type="button"
+                    disabled={busyCodeId === row.id}
                     onClick={() => void toggleFlags(row, 'is_active')}
-                    className={`min-h-9 rounded-md px-2.5 text-xs font-bold ${
+                    className={`min-h-9 rounded-md px-2.5 text-xs font-bold disabled:opacity-60 ${
                       row.is_active
-                        ? 'bg-brand-bright text-canvas'
+                        ? 'bg-brand text-canvas'
                         : 'border border-border-subtle bg-canvas text-ink-soft'
                     }`}
                   >
                     {row.is_active ? t('common.active') : t('common.inactive')}
                   </button>
+                  {!row.is_used ? (
+                    <Button
+                      variant="secondary"
+                      className="min-h-9 px-2.5 text-xs"
+                      loading={busyCodeId === row.id}
+                      onClick={() => void handleMarkUsed(row)}
+                    >
+                      {t('promotions.markUsed')}
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="secondary"
+                      className="min-h-9 px-2.5 text-xs"
+                      loading={busyCodeId === row.id}
+                      onClick={() => void handleResetUsage(row)}
+                    >
+                      {t('promotions.resetUsage')}
+                    </Button>
+                  )}
                 </div>
               </article>
             ))}
@@ -317,19 +427,20 @@ export function PromotionsPage() {
         <h2 className="text-base font-extrabold text-ink">{t('promotions.loyalty')}</h2>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <TextField
-            label="min_redeem_points"
+            label={t('promotions.minRedeem')}
             className="tabular-nums"
             value={minRedeem}
             onChange={(e) => setMinRedeem(e.target.value)}
+            hint="مثال: 500"
           />
           <TextField
-            label="lyd_per_100_points"
+            label={t('promotions.lydPer100')}
             className="tabular-nums"
             value={lydPer100}
             onChange={(e) => setLydPer100(e.target.value)}
           />
           <TextField
-            label="points_per_10_lyd"
+            label={t('promotions.pointsPer10')}
             className="tabular-nums"
             value={pointsPer10}
             onChange={(e) => setPointsPer10(e.target.value)}
@@ -342,16 +453,53 @@ export function PromotionsPage() {
             checked={loyaltyEnabled}
             onChange={(e) => setLoyaltyEnabled(e.target.checked)}
           />
-          is_enabled
+          {t('promotions.loyaltyEnabled')}
         </label>
         {loyalty ? (
           <p className="text-xs text-muted">
-            updated: {new Date(loyalty.updated_at).toLocaleString(locale === 'ar' ? 'ar-LY' : 'en-LY')}
+            {new Date(loyalty.updated_at).toLocaleString(
+              locale === 'ar' ? 'ar-LY' : 'en-LY',
+            )}
           </p>
         ) : null}
         <Button loading={savingLoyalty} onClick={() => void handleSaveLoyalty()}>
           {t('common.save')}
         </Button>
+      </section>
+
+      <section className="panel space-y-4 p-4 sm:p-5">
+        <h2 className="text-base font-extrabold text-ink">
+          {t('promotions.cumulative')}
+        </h2>
+        {summaries.length === 0 ? (
+          <p className="text-sm text-ink-soft">{t('promotions.noPoints')}</p>
+        ) : (
+          <div className="space-y-2">
+            {summaries.slice(0, 12).map((row) => (
+              <div
+                key={row.phone}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border-subtle bg-surface-muted px-3 py-2.5"
+              >
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-extrabold text-ink">
+                    {row.customer_name || row.phone}
+                  </p>
+                  <p className="tabular-nums text-xs text-muted">{row.phone}</p>
+                </div>
+                <div className="text-end text-xs font-bold text-ink-soft">
+                  <p>
+                    {t('promotions.net')}:{' '}
+                    <span className="tabular-nums text-brand-dark">{row.net}</span>
+                  </p>
+                  <p className="tabular-nums">
+                    {t('promotions.earned')} {row.earned} · {t('promotions.redeemed')}{' '}
+                    {row.redeemed} · {row.orders} {t('promotions.orders')}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
 
       <section className="panel space-y-4 p-4 sm:p-5">
@@ -377,10 +525,20 @@ export function PromotionsPage() {
 
         {lookupTried ? (
           <div className="space-y-3">
-            <p className="text-sm font-bold text-ink">
-              Net points:{' '}
-              <span className="tabular-nums text-brand-dark">{netPoints}</span>
-            </p>
+            {lookupSummary ? (
+              <div className="rounded-lg border border-brand/30 bg-brand-soft p-3 text-sm font-bold text-ink">
+                <p className="tabular-nums">
+                  {t('promotions.net')}: {lookupSummary.net}
+                </p>
+                <p className="mt-1 text-xs text-ink-soft tabular-nums">
+                  {t('promotions.earned')} {lookupSummary.earned} ·{' '}
+                  {t('promotions.redeemed')} {lookupSummary.redeemed} ·{' '}
+                  {lookupSummary.orders} {t('promotions.orders')}
+                </p>
+              </div>
+            ) : (
+              <p className="text-sm text-ink-soft">{t('promotions.noPoints')}</p>
+            )}
             {lookupEntries.map((entry) => (
               <div
                 key={entry.id}
@@ -401,14 +559,24 @@ export function PromotionsPage() {
 
       {modalOpen ? (
         <div className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center">
-          <button type="button" className="absolute inset-0 bg-scrim/45" onClick={() => setModalOpen(false)} />
+          <button
+            type="button"
+            className="absolute inset-0 bg-scrim/45"
+            onClick={() => setModalOpen(false)}
+          />
           <div className="relative z-10 w-full max-w-md space-y-3 rounded-t-2xl border border-border-subtle bg-canvas p-4 shadow-panel sm:rounded-2xl">
             <h3 className="text-base font-extrabold text-ink">
               {editing ? t('common.edit') : t('promotions.codeNew')}
             </h3>
-            <TextField label="Code" value={form.code} onChange={(e) => setForm((p) => ({ ...p, code: e.target.value }))} />
+            <TextField
+              label={locale === 'ar' ? 'الكود' : 'Code'}
+              value={form.code}
+              onChange={(e) => setForm((p) => ({ ...p, code: e.target.value }))}
+            />
             <label className="flex flex-col gap-1.5">
-              <span className="text-sm font-bold text-ink">discount_type</span>
+              <span className="text-sm font-bold text-ink">
+                {locale === 'ar' ? 'نوع الخصم' : 'Discount type'}
+              </span>
               <select
                 className="field-input"
                 value={form.discount_type}
@@ -419,27 +587,37 @@ export function PromotionsPage() {
                   }))
                 }
               >
-                <option value="percent">percent</option>
-                <option value="fixed">fixed</option>
+                <option value="percent">
+                  {locale === 'ar' ? 'نسبة مئوية' : 'Percent'}
+                </option>
+                <option value="fixed">
+                  {locale === 'ar' ? 'قيمة ثابتة' : 'Fixed amount'}
+                </option>
               </select>
             </label>
             <TextField
-              label="discount_value"
+              label={locale === 'ar' ? 'قيمة الخصم' : 'Discount value'}
               className="tabular-nums"
               value={form.discount_value}
-              onChange={(e) => setForm((p) => ({ ...p, discount_value: e.target.value }))}
+              onChange={(e) =>
+                setForm((p) => ({ ...p, discount_value: e.target.value }))
+              }
             />
             <TextField
-              label="min_order_amount"
+              label={locale === 'ar' ? 'حد أدنى للطلب' : 'Minimum order'}
               className="tabular-nums"
               value={form.min_order_amount}
-              onChange={(e) => setForm((p) => ({ ...p, min_order_amount: e.target.value }))}
+              onChange={(e) =>
+                setForm((p) => ({ ...p, min_order_amount: e.target.value }))
+              }
             />
             <TextField
-              label="expires_at"
+              label={locale === 'ar' ? 'تاريخ الانتهاء' : 'Expires at'}
               type="date"
               value={form.expires_at}
-              onChange={(e) => setForm((p) => ({ ...p, expires_at: e.target.value }))}
+              onChange={(e) =>
+                setForm((p) => ({ ...p, expires_at: e.target.value }))
+              }
             />
             <div className="flex flex-wrap gap-2">
               <label className="flex min-h-11 items-center gap-2 rounded-md border border-border-subtle bg-surface-muted px-3 text-sm font-bold">
@@ -447,22 +625,30 @@ export function PromotionsPage() {
                   type="checkbox"
                   className="size-4 accent-[var(--color-brand)]"
                   checked={form.is_published}
-                  onChange={(e) => setForm((p) => ({ ...p, is_published: e.target.checked }))}
+                  onChange={(e) =>
+                    setForm((p) => ({ ...p, is_published: e.target.checked }))
+                  }
                 />
-                is_published
+                {t('common.published')}
               </label>
               <label className="flex min-h-11 items-center gap-2 rounded-md border border-border-subtle bg-surface-muted px-3 text-sm font-bold">
                 <input
                   type="checkbox"
                   className="size-4 accent-[var(--color-brand)]"
                   checked={form.is_active}
-                  onChange={(e) => setForm((p) => ({ ...p, is_active: e.target.checked }))}
+                  onChange={(e) =>
+                    setForm((p) => ({ ...p, is_active: e.target.checked }))
+                  }
                 />
-                is_active
+                {t('common.active')}
               </label>
             </div>
             <div className="flex gap-2">
-              <Button className="flex-1" loading={savingCode} onClick={() => void handleSaveCode()}>
+              <Button
+                className="flex-1"
+                loading={savingCode}
+                onClick={() => void handleSaveCode()}
+              >
                 {t('common.save')}
               </Button>
               <Button variant="secondary" onClick={() => setModalOpen(false)}>
@@ -475,15 +661,28 @@ export function PromotionsPage() {
 
       {pendingDelete ? (
         <div className="fixed inset-0 z-[70] flex items-center justify-center px-4">
-          <button type="button" className="absolute inset-0 bg-scrim/45" onClick={() => setPendingDelete(null)} />
+          <button
+            type="button"
+            className="absolute inset-0 bg-scrim/45"
+            onClick={() => setPendingDelete(null)}
+          />
           <div className="relative z-10 w-full max-w-sm rounded-xl border border-border-subtle bg-canvas p-5 shadow-panel">
             <h3 className="text-base font-extrabold text-ink">{t('common.delete')}</h3>
             <p className="mt-2 text-sm text-ink-soft">{pendingDelete.code}</p>
             <div className="mt-4 flex gap-2">
-              <Button variant="danger" className="flex-1" loading={deleting} onClick={() => void handleDelete()}>
+              <Button
+                variant="danger"
+                className="flex-1"
+                loading={deleting}
+                onClick={() => void handleDelete()}
+              >
                 {t('common.delete')}
               </Button>
-              <Button variant="secondary" disabled={deleting} onClick={() => setPendingDelete(null)}>
+              <Button
+                variant="secondary"
+                disabled={deleting}
+                onClick={() => setPendingDelete(null)}
+              >
                 {t('common.cancel')}
               </Button>
             </div>

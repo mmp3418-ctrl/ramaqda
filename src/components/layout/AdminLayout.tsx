@@ -18,6 +18,10 @@ const titles: Record<
     title: 'promotions.title',
     subtitle: 'promotions.subtitle',
   },
+  '/store-status': {
+    title: 'storeStatus.title',
+    subtitle: 'storeStatus.subtitle',
+  },
 }
 
 export function AdminLayout() {

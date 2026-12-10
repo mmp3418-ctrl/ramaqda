@@ -16,7 +16,23 @@ import type { Offer, OfferInsert, SiteSettings } from '@/types/database'
 import { friendlyError } from '@/utils/errors'
 import { parseLydInput } from '@/utils/money'
 
-type SettingsForm = Omit<SiteSettings, 'id' | 'updated_at'>
+type SettingsForm = Pick<
+  SiteSettings,
+  | 'brand_name_ar'
+  | 'brand_name_en'
+  | 'hero_badge_ar'
+  | 'hero_badge_en'
+  | 'hero_title_ar'
+  | 'hero_title_en'
+  | 'hero_subtitle_ar'
+  | 'hero_subtitle_en'
+  | 'hero_image_url'
+  | 'about_title_ar'
+  | 'about_title_en'
+  | 'about_body_ar'
+  | 'about_body_en'
+  | 'about_image_url'
+>
 
 interface OfferForm {
   title_ar: string
@@ -96,11 +112,6 @@ export function ContentPage() {
         about_body_ar: site.about_body_ar,
         about_body_en: site.about_body_en,
         about_image_url: site.about_image_url,
-        whatsapp_number: site.whatsapp_number,
-        contact_phone: site.contact_phone,
-        contact_email: site.contact_email,
-        contact_address_ar: site.contact_address_ar,
-        contact_address_en: site.contact_address_en,
       })
       setOffers(offerRows)
     } catch (err) {

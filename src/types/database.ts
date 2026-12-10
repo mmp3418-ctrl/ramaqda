@@ -1,6 +1,8 @@
 export type Locale = 'ar' | 'en'
 export type ThemeMode = 'light' | 'dark'
 
+export type MaintenanceStatusType = 'maintenance' | 'development' | 'custom'
+
 export interface SiteSettings {
   id: number
   brand_name_ar: string
@@ -22,10 +24,16 @@ export interface SiteSettings {
   contact_email: string
   contact_address_ar: string
   contact_address_en: string
+  maintenance_mode: boolean
+  maintenance_status_type: MaintenanceStatusType
+  maintenance_title_ar: string
+  maintenance_title_en: string
+  maintenance_message_ar: string
+  maintenance_message_en: string
   updated_at: string
 }
 
-export type SiteSettingsUpdate = Omit<SiteSettings, 'id' | 'updated_at'>
+export type SiteSettingsUpdate = Partial<Omit<SiteSettings, 'id' | 'updated_at'>>
 
 export interface Product {
   id: string
@@ -89,6 +97,8 @@ export type SocialLinkInsert = Omit<SocialLink, 'id' | 'created_at'> & {
 
 export type DiscountType = 'percent' | 'fixed'
 
+export type DiscountBadgeState = 'available' | 'used_or_expired' | 'unpublished'
+
 export interface DiscountCode {
   id: string
   code: string
@@ -98,11 +108,20 @@ export interface DiscountCode {
   is_published: boolean
   is_active: boolean
   expires_at: string | null
+  is_used: boolean
+  used_at: string | null
+  used_by_phone: string
   created_at: string
 }
 
-export type DiscountCodeInsert = Omit<DiscountCode, 'id' | 'created_at'> & {
+export type DiscountCodeInsert = Omit<
+  DiscountCode,
+  'id' | 'created_at' | 'is_used' | 'used_at' | 'used_by_phone'
+> & {
   id?: string
+  is_used?: boolean
+  used_at?: string | null
+  used_by_phone?: string
 }
 
 export interface LoyaltySettings {
@@ -132,8 +151,48 @@ export interface LoyaltyLedgerEntry {
   created_at: string
 }
 
+export interface CustomerPointsSummary {
+  phone: string
+  customer_name: string
+  earned: number
+  redeemed: number
+  net: number
+  orders: number
+  last_at: string
+}
+
 export const DEFAULT_WHATSAPP = '0910594676'
 export const DEFAULT_FACEBOOK =
   'https://www.facebook.com/share/1EEbhbyPF6/'
 export const DEFAULT_TIKTOK =
   'https://www.tiktok.com/@ramaq.shop?_r=1&_t=ZS-9C5dLPhY1vY'
+
+export const MAINTENANCE_PRESETS: Record<
+  MaintenanceStatusType,
+  {
+    title_ar: string
+    title_en: string
+    message_ar: string
+    message_en: string
+  }
+> = {
+  maintenance: {
+    title_ar: 'الموقع قيد الصيانة',
+    title_en: 'Under Maintenance',
+    message_ar: 'نقوم حالياً بتحديث المتجر وتحسين التجربة، سنعود قريباً.',
+    message_en:
+      'We are currently updating the store and improving your experience. We will be back shortly.',
+  },
+  development: {
+    title_ar: 'المتجر تحت التطوير',
+    title_en: 'Under Development',
+    message_ar: 'نعمل على إطلاق تجربة أفضل. شكراً لصبركم.',
+    message_en: 'We are preparing a better experience. Thank you for your patience.',
+  },
+  custom: {
+    title_ar: 'رسالة مخصصة',
+    title_en: 'Custom Message',
+    message_ar: '',
+    message_en: '',
+  },
+}

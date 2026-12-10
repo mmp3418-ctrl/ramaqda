@@ -104,20 +104,6 @@ export function ContactPage() {
     setSaving(true)
     try {
       await updateSiteSettings({
-        brand_name_ar: settings.brand_name_ar,
-        brand_name_en: settings.brand_name_en,
-        hero_badge_ar: settings.hero_badge_ar,
-        hero_badge_en: settings.hero_badge_en,
-        hero_title_ar: settings.hero_title_ar,
-        hero_title_en: settings.hero_title_en,
-        hero_subtitle_ar: settings.hero_subtitle_ar,
-        hero_subtitle_en: settings.hero_subtitle_en,
-        hero_image_url: settings.hero_image_url,
-        about_title_ar: settings.about_title_ar,
-        about_title_en: settings.about_title_en,
-        about_body_ar: settings.about_body_ar,
-        about_body_en: settings.about_body_en,
-        about_image_url: settings.about_image_url,
         whatsapp_number: contact.whatsapp_number.trim() || '0910594676',
         contact_phone: contact.contact_phone.trim() || '0910594676',
         contact_email: contact.contact_email.trim(),

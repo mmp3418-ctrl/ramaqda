@@ -1,6 +1,8 @@
 import { supabase } from '@/lib/supabase'
 import {
   DEFAULT_WHATSAPP,
+  MAINTENANCE_PRESETS,
+  type MaintenanceStatusType,
   type SiteSettings,
   type SiteSettingsUpdate,
 } from '@/types/database'
@@ -8,7 +10,18 @@ import { withRetry } from '@/utils/retry'
 
 const SETTINGS_ID = 1
 
+function normalizeStatusType(raw: unknown): MaintenanceStatusType {
+  const value = String(raw ?? 'maintenance').toLowerCase()
+  if (value === 'development' || value === 'dev' || value === 'under_development') {
+    return 'development'
+  }
+  if (value === 'custom') return 'custom'
+  return 'maintenance'
+}
+
 function normalize(row: Record<string, unknown>): SiteSettings {
+  const status = normalizeStatusType(row.maintenance_status_type)
+  const preset = MAINTENANCE_PRESETS[status]
   return {
     id: Number(row.id) || 1,
     brand_name_ar: String(row.brand_name_ar ?? 'رمق'),
@@ -30,6 +43,16 @@ function normalize(row: Record<string, unknown>): SiteSettings {
     contact_email: String(row.contact_email ?? ''),
     contact_address_ar: String(row.contact_address_ar ?? ''),
     contact_address_en: String(row.contact_address_en ?? ''),
+    maintenance_mode: Boolean(row.maintenance_mode),
+    maintenance_status_type: status,
+    maintenance_title_ar: String(row.maintenance_title_ar ?? preset.title_ar),
+    maintenance_title_en: String(row.maintenance_title_en ?? preset.title_en),
+    maintenance_message_ar: String(
+      row.maintenance_message_ar ?? preset.message_ar,
+    ),
+    maintenance_message_en: String(
+      row.maintenance_message_en ?? preset.message_en,
+    ),
     updated_at: String(row.updated_at ?? ''),
   }
 }

@@ -8,6 +8,7 @@ import { ContentPage } from '@/pages/ContentPage'
 import { OverviewPage } from '@/pages/OverviewPage'
 import { ProductsPage } from '@/pages/ProductsPage'
 import { PromotionsPage } from '@/pages/PromotionsPage'
+import { StoreStatusPage } from '@/pages/StoreStatusPage'
 
 export default function App() {
   return (
@@ -22,6 +23,7 @@ export default function App() {
                 <Route path="content" element={<ContentPage />} />
                 <Route path="contact" element={<ContactPage />} />
                 <Route path="promotions" element={<PromotionsPage />} />
+                <Route path="store-status" element={<StoreStatusPage />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Route>
             </Routes>

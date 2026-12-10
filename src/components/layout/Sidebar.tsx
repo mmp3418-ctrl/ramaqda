@@ -5,6 +5,7 @@ import {
   LayoutDashboard,
   Package,
   PhoneCall,
+  ShieldAlert,
   X,
 } from 'lucide-react'
 import { BrandLogo } from '@/components/BrandLogo'
@@ -22,6 +23,7 @@ const links: Array<{
   { to: '/content', icon: FileText, key: 'nav.content' },
   { to: '/contact', icon: PhoneCall, key: 'nav.contact' },
   { to: '/promotions', icon: Gift, key: 'nav.promotions' },
+  { to: '/store-status', icon: ShieldAlert, key: 'nav.storeStatus' },
 ]
 
 interface SidebarProps {

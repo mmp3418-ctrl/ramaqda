@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, FileText, Gift, Package, PhoneCall } from 'lucide-react'
+import {
+  ArrowLeft,
+  FileText,
+  Gift,
+  Package,
+  PhoneCall,
+  ShieldAlert,
+} from 'lucide-react'
 import { ErrorBlock, LoadingBlock } from '@/components/ui/StateBlock'
 import { useLanguage } from '@/context/LanguageContext'
 import { listDiscountCodes } from '@/services/discountService'
@@ -9,6 +16,7 @@ import { listOffers } from '@/services/offerService'
 import { listProducts } from '@/services/productService'
 import { getSiteSettings } from '@/services/settingsService'
 import { listSocialLinks } from '@/services/socialService'
+import { getDiscountBadgeState } from '@/utils/discountStatus'
 import { friendlyError } from '@/utils/errors'
 
 interface Stats {
@@ -18,6 +26,7 @@ interface Stats {
   social: number
   whatsapp: string
   loyaltyOn: boolean
+  maintenance: boolean
 }
 
 export function OverviewPage() {
@@ -42,10 +51,12 @@ export function OverviewPage() {
       setStats({
         products: products.length,
         offers: offers.filter((o) => o.is_active).length,
-        codes: codes.filter((c) => c.is_published && c.is_active).length,
+        codes: codes.filter((c) => getDiscountBadgeState(c) === 'available')
+          .length,
         social: social.filter((s) => s.is_active).length,
         whatsapp: settings.whatsapp_number || '0910594676',
         loyaltyOn: loyalty.is_enabled,
+        maintenance: settings.maintenance_mode,
       })
     } catch (err) {
       setError(friendlyError(err, t('common.error')))
@@ -89,6 +100,13 @@ export function OverviewPage() {
         to: '/promotions',
         icon: FileText,
       },
+      {
+        label: t('nav.storeStatus'),
+        value: stats.maintenance ? t('storeStatus.on') : t('storeStatus.off'),
+        hint: t('storeStatus.toggle'),
+        to: '/store-status',
+        icon: ShieldAlert,
+      },
     ]
   }, [stats, t])
 
@@ -108,7 +126,7 @@ export function OverviewPage() {
         </div>
       </section>
 
-      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {cards.map((card) => (
           <Link
             key={card.label}

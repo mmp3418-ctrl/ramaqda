@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase'
 import type {
+  CustomerPointsSummary,
   LoyaltyLedgerEntry,
   LoyaltyLedgerStatus,
   LoyaltySettings,
@@ -48,6 +49,32 @@ function normalizeLedger(row: Record<string, unknown>): LoyaltyLedgerEntry {
   }
 }
 
+function summarize(entries: LoyaltyLedgerEntry[]): CustomerPointsSummary[] {
+  const map = new Map<string, CustomerPointsSummary>()
+  for (const entry of entries) {
+    const phone = normalizePhone(entry.customer_phone)
+    if (!phone) continue
+    if (entry.status === 'rejected') continue
+    const prev = map.get(phone) ?? {
+      phone,
+      customer_name: entry.customer_name || '',
+      earned: 0,
+      redeemed: 0,
+      net: 0,
+      orders: 0,
+      last_at: entry.created_at,
+    }
+    prev.earned += entry.points_earned
+    prev.redeemed += entry.points_redeemed
+    prev.net = prev.earned - prev.redeemed
+    prev.orders += 1
+    if (entry.customer_name) prev.customer_name = entry.customer_name
+    if (entry.created_at > prev.last_at) prev.last_at = entry.created_at
+    map.set(phone, prev)
+  }
+  return Array.from(map.values()).sort((a, b) => b.net - a.net)
+}
+
 export async function getLoyaltySettings(): Promise<LoyaltySettings> {
   return withRetry(async () => {
     const { data, error } = await supabase
@@ -82,9 +109,35 @@ export async function updateLoyaltySettings(
   })
 }
 
+export async function listLoyaltyLedger(
+  limit = 200,
+): Promise<LoyaltyLedgerEntry[]> {
+  return withRetry(async () => {
+    const { data, error } = await supabase
+      .from('loyalty_ledger')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(limit)
+    if (error) throw asError(error, 'Failed to load loyalty ledger')
+    return (data ?? []).map((row) =>
+      normalizeLedger(row as Record<string, unknown>),
+    )
+  })
+}
+
+export async function listCustomerPointsSummaries(): Promise<
+  CustomerPointsSummary[]
+> {
+  const entries = await listLoyaltyLedger(500)
+  return summarize(entries)
+}
+
 export async function lookupLoyaltyByPhone(
   phoneRaw: string,
-): Promise<{ entries: LoyaltyLedgerEntry[]; netPoints: number }> {
+): Promise<{
+  entries: LoyaltyLedgerEntry[]
+  summary: CustomerPointsSummary | null
+}> {
   const phone = normalizePhone(phoneRaw)
   if (!phone) throw new Error('Enter a phone number')
 
@@ -99,10 +152,12 @@ export async function lookupLoyaltyByPhone(
     const entries = (data ?? []).map((row) =>
       normalizeLedger(row as Record<string, unknown>),
     )
-    const netPoints = entries.reduce((sum, row) => {
-      if (row.status === 'rejected') return sum
-      return sum + row.points_earned - row.points_redeemed
-    }, 0)
-    return { entries, netPoints }
+    const summaries = summarize(entries)
+    return {
+      entries,
+      summary: summaries.find((s) => s.phone.endsWith(phone) || phone.endsWith(s.phone))
+        ?? summaries[0]
+        ?? null,
+    }
   })
 }
