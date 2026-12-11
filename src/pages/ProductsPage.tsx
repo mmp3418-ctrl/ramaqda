@@ -303,6 +303,21 @@ export function ProductsPage() {
                             {formatLyd(product.old_price, locale)}
                           </p>
                         ) : null}
+                        {product.discount_percent > 0 ||
+                        product.discount_amount > 0 ? (
+                          <p className="text-xs font-bold text-success">
+                            {product.discount_percent > 0
+                              ? `${product.discount_percent}%`
+                              : ''}
+                            {product.discount_percent > 0 &&
+                            product.discount_amount > 0
+                              ? ' · '
+                              : ''}
+                            {product.discount_amount > 0
+                              ? formatLyd(product.discount_amount, locale)
+                              : ''}
+                          </p>
+                        ) : null}
                       </div>
                     </div>
 

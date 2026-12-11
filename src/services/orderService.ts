@@ -4,6 +4,7 @@ import { roundMoney } from '@/utils/money'
 import {
   asNonNegInt,
   asTrimmedString,
+  assertAffectedRows,
   assertWrittenRow,
   nowIso,
 } from '@/utils/persist'
@@ -110,5 +111,16 @@ export async function updateOrderStatus(
       'تعذر التحقق من تحديث حالة الطلب',
     )
     return normalizeOrder(verified as Record<string, unknown>)
+  })
+}
+
+export async function deleteOrder(id: string): Promise<void> {
+  return withRetry(async () => {
+    const { data, error } = await supabase
+      .from('orders')
+      .delete()
+      .eq('id', id)
+      .select('id')
+    assertAffectedRows(data, error, 'تعذر حذف الطلبية')
   })
 }

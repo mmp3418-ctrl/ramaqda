@@ -24,6 +24,8 @@ interface FormState {
   category_ar: string
   price: string
   old_price: string
+  discount_percent: string
+  discount_amount: string
   stock: string
   image_url: string
   is_featured: boolean
@@ -40,6 +42,8 @@ function emptyForm(defaultCategory = ''): FormState {
     category_ar: defaultCategory,
     price: '',
     old_price: '',
+    discount_percent: '0',
+    discount_amount: '0',
     stock: '0',
     image_url: '',
     is_featured: false,
@@ -57,6 +61,8 @@ function fromProduct(product: Product): FormState {
     category_ar: product.category_ar,
     price: String(product.price),
     old_price: product.old_price == null ? '' : String(product.old_price),
+    discount_percent: String(product.discount_percent || 0),
+    discount_amount: String(product.discount_amount || 0),
     stock: String(product.stock),
     image_url: product.image_url || '',
     is_featured: product.is_featured,
@@ -130,9 +136,21 @@ export function ProductFormModal({
       setError(t('products.invalidPrice'))
       return
     }
+    const discountPercent = parseLydInput(form.discount_percent || '0')
+    const discountAmount = parseLydInput(form.discount_amount || '0')
+    if (discountPercent === null || discountAmount === null) {
+      setError(t('products.invalidDiscount'))
+      return
+    }
+    if (discountPercent > 100) {
+      setError(t('products.invalidDiscount'))
+      return
+    }
 
     const matched = categories.find((c) => c.name_ar === categoryAr)
     const categoryEn = matched?.name_en || categoryAr
+    const isOffer =
+      form.is_offer || discountPercent > 0 || discountAmount > 0 || oldPrice != null
 
     const payload: ProductInsert = {
       sku: form.sku.trim(),
@@ -144,10 +162,12 @@ export function ProductFormModal({
       category_en: categoryEn,
       price,
       old_price: oldPrice,
+      discount_percent: discountPercent,
+      discount_amount: discountAmount,
       stock: stock ?? 0,
       image_url: form.image_url.trim(),
       is_featured: form.is_featured,
-      is_offer: form.is_offer,
+      is_offer: isOffer,
       is_active: form.is_active,
       sort_order: parseIntInput(form.sort_order) ?? 0,
     }
@@ -282,6 +302,20 @@ export function ProductFormModal({
                 inputMode="decimal"
                 value={form.old_price}
                 onChange={(e) => patch('old_price', e.target.value)}
+              />
+              <TextField
+                label="نسبة الخصم %"
+                className="tabular-nums"
+                inputMode="decimal"
+                value={form.discount_percent}
+                onChange={(e) => patch('discount_percent', e.target.value)}
+              />
+              <TextField
+                label="قيمة الخصم (د.ل)"
+                className="tabular-nums"
+                inputMode="decimal"
+                value={form.discount_amount}
+                onChange={(e) => patch('discount_amount', e.target.value)}
               />
             </div>
 

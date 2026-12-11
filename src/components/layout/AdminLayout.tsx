@@ -13,7 +13,10 @@ const titles: Record<
   '/': { title: 'overview.title', subtitle: 'overview.subtitle' },
   '/products': { title: 'products.title', subtitle: 'products.subtitle' },
   '/content': { title: 'content.title', subtitle: 'content.subtitle' },
-  '/contact': { title: 'contact.title', subtitle: 'contact.subtitle' },
+  '/delivery-contact': {
+    title: 'deliveryContact.title',
+    subtitle: 'deliveryContact.subtitle',
+  },
   '/promotions': {
     title: 'promotions.title',
     subtitle: 'promotions.subtitle',
@@ -25,6 +28,10 @@ const titles: Record<
   '/store-status': {
     title: 'storeStatus.title',
     subtitle: 'storeStatus.subtitle',
+  },
+  '/users': {
+    title: 'users.title',
+    subtitle: 'users.subtitle',
   },
 }
 

@@ -47,6 +47,10 @@ export interface Product {
   /** LYD major units (exact decimal). */
   price: number
   old_price: number | null
+  /** Percent off (0–100). */
+  discount_percent: number
+  /** Fixed LYD discount amount. */
+  discount_amount: number
   stock: number
   image_url: string
   is_featured: boolean
@@ -318,4 +322,82 @@ export const MAINTENANCE_PRESETS: Record<
     message_ar: '',
     message_en: '',
   },
+}
+
+export type AdminRole = 'admin' | 'staff'
+
+export type PermissionKey =
+  | 'products'
+  | 'categories'
+  | 'offers'
+  | 'orders'
+  | 'delivery_and_contact'
+  | 'discounts_and_loyalty'
+  | 'site_status'
+  | 'users'
+
+export const ALL_PERMISSION_KEYS: PermissionKey[] = [
+  'products',
+  'categories',
+  'offers',
+  'orders',
+  'delivery_and_contact',
+  'discounts_and_loyalty',
+  'site_status',
+  'users',
+]
+
+export type AdminPermissions = Partial<Record<PermissionKey, boolean>>
+
+export interface AdminUser {
+  id: string
+  username: string
+  password: string
+  display_name_ar: string
+  role: AdminRole
+  permissions: AdminPermissions
+  is_active: boolean
+  created_at: string
+  updated_at: string
+}
+
+export type AdminUserInsert = {
+  username: string
+  password: string
+  display_name_ar?: string
+  role?: AdminRole
+  permissions?: AdminPermissions
+  is_active?: boolean
+}
+
+export type AdminUserUpdate = Partial<
+  Pick<
+    AdminUser,
+    'username' | 'password' | 'display_name_ar' | 'role' | 'permissions' | 'is_active'
+  >
+>
+
+export const DEFAULT_ADMIN_USERNAME = 'admin'
+export const DEFAULT_ADMIN_PASSWORD = 'ramaq2026'
+
+export const FULL_ADMIN_PERMISSIONS: AdminPermissions = {
+  products: true,
+  categories: true,
+  offers: true,
+  orders: true,
+  delivery_and_contact: true,
+  discounts_and_loyalty: true,
+  site_status: true,
+  users: true,
+}
+
+export const DEFAULT_STAFF_PERMISSIONS: AdminPermissions = {
+  products: true,
+  categories: true,
+  offers: false,
+  orders: true,
+  delivery_and_contact: false,
+  discounts_and_loyalty: false,
+  site_status: false,
+  users: false,
 }

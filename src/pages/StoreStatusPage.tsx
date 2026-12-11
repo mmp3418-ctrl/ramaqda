@@ -17,6 +17,8 @@ interface StatusForm {
   maintenance_status_type: MaintenanceStatusType
   maintenance_title_ar: string
   maintenance_message_ar: string
+  whatsapp_number: string
+  contact_phone: string
 }
 
 function toForm(site: SiteSettings): StatusForm {
@@ -25,6 +27,8 @@ function toForm(site: SiteSettings): StatusForm {
     maintenance_status_type: site.maintenance_status_type,
     maintenance_title_ar: site.maintenance_title_ar,
     maintenance_message_ar: site.maintenance_message_ar,
+    whatsapp_number: site.whatsapp_number || '0910594676',
+    contact_phone: site.contact_phone || '0910594676',
   }
 }
 
@@ -101,6 +105,8 @@ export function StoreStatusPage() {
           maintenance_title_en: title,
           maintenance_message_ar: message,
           maintenance_message_en: message,
+          whatsapp_number: next.whatsapp_number.trim() || '0910594676',
+          contact_phone: next.contact_phone.trim() || '0910594676',
         })
         push(t('storeStatus.saved'), 'success')
         await load()
@@ -209,6 +215,30 @@ export function StoreStatusPage() {
             )
           }
         />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <TextField
+            label="واتساب للتواصل أثناء الإيقاف"
+            className="tabular-nums"
+            inputMode="tel"
+            value={form.whatsapp_number}
+            onChange={(e) =>
+              setForm((prev) =>
+                prev ? { ...prev, whatsapp_number: e.target.value } : prev,
+              )
+            }
+          />
+          <TextField
+            label="هاتف التواصل"
+            className="tabular-nums"
+            inputMode="tel"
+            value={form.contact_phone}
+            onChange={(e) =>
+              setForm((prev) =>
+                prev ? { ...prev, contact_phone: e.target.value } : prev,
+              )
+            }
+          />
+        </div>
       </section>
 
       <div className="sticky bottom-3 z-20">

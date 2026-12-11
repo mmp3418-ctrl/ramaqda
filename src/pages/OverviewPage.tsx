@@ -5,11 +5,13 @@ import {
   ClipboardList,
   FileText,
   Gift,
+  MapPinned,
   Package,
-  PhoneCall,
   ShieldAlert,
+  Users,
 } from 'lucide-react'
 import { ErrorBlock, LoadingBlock } from '@/components/ui/StateBlock'
+import { useAuth } from '@/context/AuthContext'
 import { useLanguage } from '@/context/LanguageContext'
 import { listDiscountCodes } from '@/services/discountService'
 import { getLoyaltySettings } from '@/services/loyaltyService'
@@ -17,15 +19,14 @@ import { listOffers } from '@/services/offerService'
 import { listOrders } from '@/services/orderService'
 import { listProducts } from '@/services/productService'
 import { getSiteSettings } from '@/services/settingsService'
-import { listSocialLinks } from '@/services/socialService'
 import { getDiscountBadgeState } from '@/utils/discountStatus'
 import { friendlyError } from '@/utils/errors'
+import type { PermissionKey } from '@/types/database'
 
 interface Stats {
   products: number
   offers: number
   codes: number
-  social: number
   orders: number
   whatsapp: string
   loyaltyOn: boolean
@@ -34,6 +35,7 @@ interface Stats {
 
 export function OverviewPage() {
   const { t, locale } = useLanguage()
+  const { can, user } = useAuth()
   const [stats, setStats] = useState<Stats | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -42,12 +44,11 @@ export function OverviewPage() {
     setLoading(true)
     setError(null)
     try {
-      const [products, offers, codes, social, settings, loyalty, orders] =
+      const [products, offers, codes, settings, loyalty, orders] =
         await Promise.all([
           listProducts(),
           listOffers(),
           listDiscountCodes(),
-          listSocialLinks(),
           getSiteSettings(),
           getLoyaltySettings(),
           listOrders(),
@@ -57,7 +58,6 @@ export function OverviewPage() {
         offers: offers.filter((o) => o.is_active).length,
         codes: codes.filter((c) => getDiscountBadgeState(c) === 'available')
           .length,
-        social: social.filter((s) => s.is_active).length,
         orders: orders.length,
         whatsapp: settings.whatsapp_number || '0910594676',
         loyaltyOn: loyalty.is_enabled,
@@ -76,13 +76,14 @@ export function OverviewPage() {
 
   const cards = useMemo(() => {
     if (!stats) return []
-    return [
+    const all = [
       {
         label: t('nav.products'),
         value: String(stats.products),
         hint: `${stats.offers} ${t('content.offers')}`,
         to: '/products',
         icon: Package,
+        perm: 'products' as PermissionKey,
       },
       {
         label: t('promotions.codes'),
@@ -90,20 +91,7 @@ export function OverviewPage() {
         hint: t('common.published'),
         to: '/promotions',
         icon: Gift,
-      },
-      {
-        label: t('contact.social'),
-        value: String(stats.social),
-        hint: stats.whatsapp,
-        to: '/contact',
-        icon: PhoneCall,
-      },
-      {
-        label: t('promotions.loyalty'),
-        value: stats.loyaltyOn ? t('common.active') : t('common.inactive'),
-        hint: t('content.about'),
-        to: '/promotions',
-        icon: FileText,
+        perm: 'discounts_and_loyalty' as PermissionKey,
       },
       {
         label: t('nav.orders'),
@@ -111,6 +99,23 @@ export function OverviewPage() {
         hint: t('orders.listSubtitle'),
         to: '/orders',
         icon: ClipboardList,
+        perm: 'orders' as PermissionKey,
+      },
+      {
+        label: t('nav.deliveryContact'),
+        value: stats.whatsapp,
+        hint: t('deliveryContact.subtitle'),
+        to: '/delivery-contact',
+        icon: MapPinned,
+        perm: 'delivery_and_contact' as PermissionKey,
+      },
+      {
+        label: t('nav.content'),
+        value: String(stats.offers),
+        hint: t('content.subtitle'),
+        to: '/content',
+        icon: FileText,
+        perm: 'offers' as PermissionKey,
       },
       {
         label: t('nav.storeStatus'),
@@ -118,16 +123,26 @@ export function OverviewPage() {
         hint: t('storeStatus.toggle'),
         to: '/store-status',
         icon: ShieldAlert,
+        perm: 'site_status' as PermissionKey,
+      },
+      {
+        label: t('nav.users'),
+        value: user?.username || '—',
+        hint: t('users.subtitle'),
+        to: '/users',
+        icon: Users,
+        perm: null as PermissionKey | null,
       },
     ]
-  }, [stats, t])
+    return all.filter((card) => !card.perm || can(card.perm))
+  }, [stats, t, can, user?.username])
 
   if (loading) return <LoadingBlock label={t('common.loading')} />
   if (error) return <ErrorBlock message={error} onRetry={() => void load()} />
   if (!stats) return null
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 overflow-x-hidden">
       <section className="panel overflow-hidden">
         <div className="bg-gradient-to-l from-brand/20 via-brand-soft to-transparent px-4 py-5 sm:px-6">
           <p className="text-sm font-bold text-brand-dark">رمق · RAMAQ</p>

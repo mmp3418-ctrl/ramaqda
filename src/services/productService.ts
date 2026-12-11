@@ -29,6 +29,10 @@ function normalizeProduct(row: Record<string, unknown>): Product {
       row.old_price == null || row.old_price === ''
         ? null
         : roundMoney(Number(row.old_price) || 0),
+    discount_percent: roundMoney(
+      Math.max(0, Math.min(100, Number(row.discount_percent) || 0)),
+    ),
+    discount_amount: roundMoney(Math.max(0, Number(row.discount_amount) || 0)),
     stock: asNonNegInt(row.stock),
     image_url: asTrimmedString(row.image_url),
     is_featured: asBool(row.is_featured, false),
@@ -64,6 +68,16 @@ function toProductPayload(input: ProductInsert | ProductUpdate) {
   if (input.old_price !== undefined) {
     payload.old_price =
       input.old_price == null ? null : roundMoney(Math.max(0, Number(input.old_price) || 0))
+  }
+  if (input.discount_percent !== undefined) {
+    payload.discount_percent = roundMoney(
+      Math.max(0, Math.min(100, Number(input.discount_percent) || 0)),
+    )
+  }
+  if (input.discount_amount !== undefined) {
+    payload.discount_amount = roundMoney(
+      Math.max(0, Number(input.discount_amount) || 0),
+    )
   }
   if (input.stock !== undefined) payload.stock = asNonNegInt(input.stock)
   if (input.image_url !== undefined) {
@@ -110,6 +124,12 @@ export async function createProduct(input: ProductInsert): Promise<Product> {
         input.old_price == null
           ? null
           : roundMoney(Math.max(0, Number(input.old_price) || 0)),
+      discount_percent: roundMoney(
+        Math.max(0, Math.min(100, Number(input.discount_percent) || 0)),
+      ),
+      discount_amount: roundMoney(
+        Math.max(0, Number(input.discount_amount) || 0),
+      ),
       stock: asNonNegInt(input.stock),
       image_url: asTrimmedString(input.image_url),
       is_featured: asBool(input.is_featured, false),

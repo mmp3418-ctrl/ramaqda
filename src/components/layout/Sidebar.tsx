@@ -4,28 +4,49 @@ import {
   FileText,
   Gift,
   LayoutDashboard,
+  LogOut,
+  MapPinned,
   Package,
-  PhoneCall,
   ShieldAlert,
+  Users,
   X,
 } from 'lucide-react'
 import { BrandLogo } from '@/components/BrandLogo'
+import { useAuth } from '@/context/AuthContext'
 import { useLanguage } from '@/context/LanguageContext'
 import type { TranslationKey } from '@/i18n/translations'
+import type { PermissionKey } from '@/types/database'
 
 const links: Array<{
   to: string
   icon: typeof LayoutDashboard
   key: TranslationKey
+  perm?: PermissionKey
   end?: boolean
 }> = [
   { to: '/', icon: LayoutDashboard, key: 'nav.overview', end: true },
-  { to: '/products', icon: Package, key: 'nav.products' },
-  { to: '/content', icon: FileText, key: 'nav.content' },
-  { to: '/contact', icon: PhoneCall, key: 'nav.contact' },
-  { to: '/promotions', icon: Gift, key: 'nav.promotions' },
-  { to: '/orders', icon: ClipboardList, key: 'nav.orders' },
-  { to: '/store-status', icon: ShieldAlert, key: 'nav.storeStatus' },
+  { to: '/products', icon: Package, key: 'nav.products', perm: 'products' },
+  { to: '/content', icon: FileText, key: 'nav.content', perm: 'offers' },
+  {
+    to: '/delivery-contact',
+    icon: MapPinned,
+    key: 'nav.deliveryContact',
+    perm: 'delivery_and_contact',
+  },
+  {
+    to: '/promotions',
+    icon: Gift,
+    key: 'nav.promotions',
+    perm: 'discounts_and_loyalty',
+  },
+  { to: '/orders', icon: ClipboardList, key: 'nav.orders', perm: 'orders' },
+  {
+    to: '/store-status',
+    icon: ShieldAlert,
+    key: 'nav.storeStatus',
+    perm: 'site_status',
+  },
+  { to: '/users', icon: Users, key: 'nav.users' },
 ]
 
 interface SidebarProps {
@@ -35,6 +56,11 @@ interface SidebarProps {
 
 export function Sidebar({ open, onClose }: SidebarProps) {
   const { t } = useLanguage()
+  const { user, can, logout } = useAuth()
+
+  const visibleLinks = links.filter(
+    (link) => !link.perm || can(link.perm),
+  )
 
   return (
     <>
@@ -66,7 +92,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
         </div>
 
         <nav className="flex flex-1 flex-col gap-1.5 overflow-y-auto p-3">
-          {links.map((link) => (
+          {visibleLinks.map((link) => (
             <NavLink
               key={link.to}
               to={link.to}
@@ -101,13 +127,28 @@ export function Sidebar({ open, onClose }: SidebarProps) {
           ))}
         </nav>
 
-        <div className="border-t border-border-subtle p-4">
+        <div className="space-y-2 border-t border-border-subtle p-4">
           <div className="rounded-lg border border-border-subtle bg-surface-muted px-3 py-2.5">
-            <p className="text-[11px] font-bold text-muted">{t('brand.admin')}</p>
+            <p className="truncate text-[11px] font-bold text-muted">
+              {user?.display_name_ar || user?.username || t('brand.admin')}
+            </p>
             <p className="mt-1 text-xs font-semibold text-success">
-              {t('common.statusReady')}
+              {user?.role === 'admin'
+                ? t('users.roleAdmin')
+                : t('users.roleStaff')}
             </p>
           </div>
+          <button
+            type="button"
+            onClick={() => {
+              logout()
+              onClose()
+            }}
+            className="flex min-h-11 w-full items-center justify-center gap-2 rounded-md border border-border-subtle bg-canvas px-3 text-sm font-bold text-ink hover:bg-surface-muted"
+          >
+            <LogOut className="size-4" />
+            {t('auth.logout')}
+          </button>
         </div>
       </aside>
     </>
