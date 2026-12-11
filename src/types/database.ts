@@ -3,8 +3,12 @@ export type ThemeMode = 'light' | 'dark'
 
 export type MaintenanceStatusType = 'maintenance' | 'development' | 'custom'
 
+export const DEFAULT_SITE_NAME_AR = 'الرمق'
+
 export interface SiteSettings {
   id: number
+  /** Arabic storefront / dashboard site name (editable). */
+  site_name_ar: string
   brand_name_ar: string
   brand_name_en: string
   hero_badge_ar: string

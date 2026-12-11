@@ -5,6 +5,7 @@ import { TextAreaField, TextField } from '@/components/ui/Field'
 import { ImageDropzone } from '@/components/ui/ImageDropzone'
 import { EmptyBlock, ErrorBlock, LoadingBlock } from '@/components/ui/StateBlock'
 import { useLanguage } from '@/context/LanguageContext'
+import { useSiteBrand } from '@/context/SiteBrandContext'
 import { useToast } from '@/context/ToastContext'
 import {
   isSiteContentEmpty,
@@ -25,12 +26,18 @@ import {
   publishDefaultSiteContent,
   updateSiteSettings,
 } from '@/services/settingsService'
-import type { Offer, OfferInsert, SiteSettings } from '@/types/database'
+import {
+  DEFAULT_SITE_NAME_AR,
+  type Offer,
+  type OfferInsert,
+  type SiteSettings,
+} from '@/types/database'
 import { friendlyError } from '@/utils/errors'
 import { parseLydInput } from '@/utils/money'
 
 type SettingsForm = Pick<
   SiteSettings,
+  | 'site_name_ar'
   | 'brand_name_ar'
   | 'hero_badge_ar'
   | 'hero_title_ar'
@@ -79,6 +86,7 @@ function mirrorAr(value: string): string {
 export function ContentPage() {
   const { t } = useLanguage()
   const { push } = useToast()
+  const { refreshSiteName } = useSiteBrand()
   const [settings, setSettings] = useState<SettingsForm | null>(null)
   const [offers, setOffers] = useState<Offer[]>([])
   const [loading, setLoading] = useState(true)
@@ -105,6 +113,7 @@ export function ContentPage() {
       const site = withContentDefaults(siteRaw)
       setShowDefaultsHint(empty)
       setSettings({
+        site_name_ar: site.site_name_ar,
         brand_name_ar: site.brand_name_ar,
         hero_badge_ar: site.hero_badge_ar,
         hero_title_ar: site.hero_title_ar,
@@ -134,15 +143,17 @@ export function ContentPage() {
   )
 
   const toSettingsPayload = useCallback((form: SettingsForm) => {
-    const brand = mirrorAr(form.brand_name_ar)
+    const siteName = mirrorAr(form.site_name_ar) || DEFAULT_SITE_NAME_AR
+    const brand = mirrorAr(form.brand_name_ar) || siteName
     const badge = mirrorAr(form.hero_badge_ar)
     const title = mirrorAr(form.hero_title_ar)
     const subtitle = mirrorAr(form.hero_subtitle_ar)
     const aboutTitle = mirrorAr(form.about_title_ar)
     const aboutBody = mirrorAr(form.about_body_ar)
     return {
+      site_name_ar: siteName,
       brand_name_ar: brand,
-      brand_name_en: brand,
+      brand_name_en: 'RAMAQ',
       hero_badge_ar: badge,
       hero_badge_en: badge,
       hero_title_ar: title,
@@ -165,6 +176,7 @@ export function ContentPage() {
       await updateSiteSettings(toSettingsPayload(settings))
       push(t('content.saved'), 'success')
       setShowDefaultsHint(false)
+      await refreshSiteName()
       await load()
     } catch (err) {
       push(friendlyError(err, t('common.error')), 'error')
@@ -172,7 +184,7 @@ export function ContentPage() {
     } finally {
       setSaving(false)
     }
-  }, [load, push, settings, t, toSettingsPayload])
+  }, [load, push, refreshSiteName, settings, t, toSettingsPayload])
 
   const handlePublishDefaults = useCallback(async () => {
     setPublishingDefaults(true)
@@ -184,6 +196,7 @@ export function ContentPage() {
       }
       push(t('content.saved'), 'success')
       setShowDefaultsHint(false)
+      await refreshSiteName()
       await load()
     } catch (err) {
       push(friendlyError(err, t('common.error')), 'error')
@@ -191,7 +204,7 @@ export function ContentPage() {
     } finally {
       setPublishingDefaults(false)
     }
-  }, [load, push, settings, t, toSettingsPayload])
+  }, [load, push, refreshSiteName, settings, t, toSettingsPayload])
 
   const openOfferCreate = useCallback(() => {
     setEditingOffer(null)
@@ -290,12 +303,18 @@ export function ContentPage() {
         <p className="text-xs text-ink-soft">
           أدخل المحتوى بالعربية فقط — المتجر يترجم تلقائياً للزائر الإنجليزي
         </p>
+        <TextField
+          label={t('content.siteNameAr')}
+          value={settings.site_name_ar}
+          onChange={(e) => {
+            const value = e.target.value
+            patchSettings('site_name_ar', value)
+            patchSettings('brand_name_ar', value)
+          }}
+          placeholder={t('content.siteNamePlaceholder')}
+          hint={t('content.siteNameHint')}
+        />
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <TextField
-            label="اسم العلامة"
-            value={settings.brand_name_ar}
-            onChange={(e) => patchSettings('brand_name_ar', e.target.value)}
-          />
           <TextField
             label="شارة الرئيسية"
             value={settings.hero_badge_ar}

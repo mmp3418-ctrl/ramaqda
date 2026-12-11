@@ -1,6 +1,6 @@
-# لوحة تحكم رمق | RAMAQ Admin
+# لوحة تحكم الرمق | RAMAQ Admin
 
-Arabic/English RTL↔LTR admin dashboard for **رمق / RAMAQ**, connected to the live Supabase project shared with the storefront.
+Arabic/English RTL↔LTR admin dashboard for **الرمق / RAMAQ**, connected to the live Supabase project shared with the storefront.
 
 ## Brand
 

@@ -1,6 +1,7 @@
 import { RAMAQ_CONTENT_DEFAULTS } from '@/data/siteDefaults'
 import { supabase } from '@/lib/supabase'
 import {
+  DEFAULT_SITE_NAME_AR,
   DEFAULT_WHATSAPP,
   MAINTENANCE_PRESETS,
   type MaintenanceStatusType,
@@ -28,12 +29,21 @@ function normalizeStatusType(raw: unknown): MaintenanceStatusType {
   return 'maintenance'
 }
 
+function normalizeSiteNameAr(raw: unknown, brandFallback?: unknown): string {
+  let value = asTrimmedString(raw)
+  if (!value) value = asTrimmedString(brandFallback)
+  if (!value || value === 'الالرمق') return DEFAULT_SITE_NAME_AR
+  return value
+}
+
 function normalize(row: Record<string, unknown>): SiteSettings {
   const status = normalizeStatusType(row.maintenance_status_type)
   const preset = MAINTENANCE_PRESETS[status]
+  const siteNameAr = normalizeSiteNameAr(row.site_name_ar, row.brand_name_ar)
   return {
     id: Number(row.id) || SETTINGS_ID,
-    brand_name_ar: asTrimmedString(row.brand_name_ar, 'رمق'),
+    site_name_ar: siteNameAr,
+    brand_name_ar: asTrimmedString(row.brand_name_ar, siteNameAr),
     brand_name_en: asTrimmedString(row.brand_name_en, 'RAMAQ'),
     hero_badge_ar: asTrimmedString(row.hero_badge_ar),
     hero_badge_en: asTrimmedString(row.hero_badge_en),
@@ -75,9 +85,14 @@ function normalize(row: Record<string, unknown>): SiteSettings {
 }
 
 function toWritablePayload(settings: SiteSettings | SiteSettingsUpdate) {
+  const siteNameAr = normalizeSiteNameAr(
+    settings.site_name_ar,
+    settings.brand_name_ar,
+  )
   return {
-    brand_name_ar: asTrimmedString(settings.brand_name_ar),
-    brand_name_en: asTrimmedString(settings.brand_name_en),
+    site_name_ar: siteNameAr,
+    brand_name_ar: asTrimmedString(settings.brand_name_ar, siteNameAr),
+    brand_name_en: asTrimmedString(settings.brand_name_en, 'RAMAQ'),
     hero_badge_ar: asTrimmedString(settings.hero_badge_ar),
     hero_badge_en: asTrimmedString(settings.hero_badge_en),
     hero_title_ar: asTrimmedString(settings.hero_title_ar),

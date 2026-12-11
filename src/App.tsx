@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AdminLayout } from '@/components/layout/AdminLayout'
 import { AuthProvider, useAuth } from '@/context/AuthContext'
 import { LanguageProvider } from '@/context/LanguageContext'
+import { SiteBrandProvider } from '@/context/SiteBrandContext'
 import { ThemeProvider } from '@/context/ThemeContext'
 import { ToastProvider } from '@/context/ToastContext'
 import { LoadingBlock } from '@/components/ui/StateBlock'
@@ -122,9 +123,11 @@ export default function App() {
       <LanguageProvider>
         <ToastProvider>
           <AuthProvider>
-            <BrowserRouter>
-              <AppRoutes />
-            </BrowserRouter>
+            <SiteBrandProvider>
+              <BrowserRouter>
+                <AppRoutes />
+              </BrowserRouter>
+            </SiteBrandProvider>
           </AuthProvider>
         </ToastProvider>
       </LanguageProvider>

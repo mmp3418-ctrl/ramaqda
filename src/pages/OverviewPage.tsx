@@ -31,6 +31,7 @@ interface Stats {
   whatsapp: string
   loyaltyOn: boolean
   maintenance: boolean
+  siteNameAr: string
 }
 
 export function OverviewPage() {
@@ -62,6 +63,7 @@ export function OverviewPage() {
         whatsapp: settings.whatsapp_number || '0910594676',
         loyaltyOn: loyalty.is_enabled,
         maintenance: settings.maintenance_mode,
+        siteNameAr: settings.site_name_ar || settings.brand_name_ar || 'الرمق',
       })
     } catch (err) {
       setError(friendlyError(err, t('common.error')))
@@ -145,7 +147,9 @@ export function OverviewPage() {
     <div className="space-y-5 overflow-x-hidden">
       <section className="panel overflow-hidden">
         <div className="bg-gradient-to-l from-brand/20 via-brand-soft to-transparent px-4 py-5 sm:px-6">
-          <p className="text-sm font-bold text-brand-dark">رمق · RAMAQ</p>
+          <p className="text-sm font-bold text-brand-dark">
+            {stats.siteNameAr} · RAMAQ
+          </p>
           <h2 className="mt-1 text-xl font-extrabold text-ink sm:text-2xl">
             {t('overview.hero')}
           </h2>

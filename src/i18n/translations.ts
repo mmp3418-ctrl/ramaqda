@@ -1,7 +1,8 @@
 export type TranslationKey = keyof typeof ar
 
 const ar = {
-  'brand.admin': 'لوحة تحكم رمق',
+  'brand.admin': 'لوحة تحكم الرمق',
+  'brand.name': 'الرمق',
   'nav.overview': 'نظرة عامة',
   'nav.products': 'المنتجات والأسعار',
   'nav.content': 'الصفحات والعروض',
@@ -15,7 +16,7 @@ const ar = {
   'nav.closeMenu': 'إغلاق القائمة',
   'nav.openMenu': 'فتح القائمة',
   'auth.title': 'تسجيل الدخول',
-  'auth.subtitle': 'أدخل بيانات الدخول للوصول إلى لوحة رمق',
+  'auth.subtitle': 'أدخل بيانات الدخول للوصول إلى لوحة الرمق',
   'auth.username': 'اسم المستخدم',
   'auth.password': 'كلمة المرور',
   'auth.newPassword': 'كلمة المرور الجديدة',
@@ -65,7 +66,7 @@ const ar = {
   'common.dark': 'داكن',
   'common.statusReady': 'جاهز للعمل',
   'overview.title': 'نظرة عامة',
-  'overview.subtitle': 'ملخص سريع لحالة متجر رمق',
+  'overview.subtitle': 'ملخص سريع لحالة متجر الرمق',
   'overview.hero': 'لوحة إدارة المتجر',
   'overview.desc':
     'تحكم بالمنتجات والأسعار والعروض وصفحات المتجر وأرقام التواصل وأكواد الخصم ونقاط الولاء والطلبات وأسعار التوصيل وحالة الصيانة.',
@@ -120,8 +121,8 @@ const ar = {
   'printer.paper58': '58 مم',
   'printer.headerNote': 'ملاحظة رأس الواصلة',
   'printer.footerNote': 'ملاحظة تذييل الواصلة',
-  'printer.headerPlaceholder': 'مثال: رمق — إكسسوارات أنيقة',
-  'printer.footerPlaceholder': 'مثال: شكراً لتسوقكم من رمق',
+  'printer.headerPlaceholder': 'مثال: الرمق — إكسسوارات أنيقة',
+  'printer.footerPlaceholder': 'مثال: شكراً لتسوقكم من الرمق',
   'printer.serverUrl': 'رابط خادم الطباعة (اختياري)',
   'printer.serverPlaceholder': 'http://127.0.0.1:9100/print',
   'printer.serverHint': 'إن وُجد يُرسل الطلب إليه أولاً، وإلا تُستخدم طباعة المتصفح',
@@ -158,7 +159,10 @@ const ar = {
   'content.saved': 'تم حفظ المحتوى',
   'content.publishDefaults': 'حفظ ونشر في المتجر',
   'content.defaultsHint':
-    'الحقول فارغة — تم تعبئة نصوص رمق الافتراضية. احفظها لتظهر في المتجر فوراً.',
+    'الحقول فارغة — تم تعبئة نصوص الرمق الافتراضية. احفظها لتظهر في المتجر فوراً.',
+  'content.siteNameAr': 'اسم الموقع بالعربية',
+  'content.siteNamePlaceholder': 'الرمق',
+  'content.siteNameHint': 'يظهر في لوحة التحكم والمتجر فور الحفظ',
   'content.hero': 'الصفحة الرئيسية (نبذة)',
   'content.about': 'من نحن',
   'content.offers': 'العروض',
@@ -230,6 +234,7 @@ const ar = {
 
 const en: Record<TranslationKey, string> = {
   'brand.admin': 'RAMAQ Admin',
+  'brand.name': 'الرمق',
   'nav.overview': 'Overview',
   'nav.products': 'Products & Pricing',
   'nav.content': 'Pages & Offers',
@@ -389,6 +394,9 @@ const en: Record<TranslationKey, string> = {
   'content.publishDefaults': 'Save & publish to store',
   'content.defaultsHint':
     'Fields were empty — RAMAQ default copy is prefilled. Save to publish it live.',
+  'content.siteNameAr': 'Site name (Arabic)',
+  'content.siteNamePlaceholder': 'الرمق',
+  'content.siteNameHint': 'Shown in the admin and storefront after saving',
   'content.hero': 'Homepage intro',
   'content.about': 'About us',
   'content.offers': 'Offers',

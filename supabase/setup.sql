@@ -56,6 +56,6 @@ create policy "printer_settings_anon_all"
 insert into public.printer_settings (
   id, enabled, paper_width, header_note_ar, footer_note_ar, print_server_url, auto_print
 ) values (
-  1, true, '80mm', 'رمق — إكسسوارات أنيقة', 'شكراً لتسوقكم من رمق', '', false
+  1, true, '80mm', 'الرمق — إكسسوارات أنيقة', 'شكراً لتسوقكم من الرمق', '', false
 )
 on conflict (id) do nothing;

@@ -1,7 +1,11 @@
+import { useSiteBrand } from '@/context/SiteBrandContext'
+
 interface BrandLogoProps {
   size?: 'sm' | 'md'
   showWordmark?: boolean
   className?: string
+  /** Optional Arabic site name override (defaults to live site_name_ar / الرمق). */
+  siteNameAr?: string
 }
 
 const sizes = {
@@ -13,7 +17,11 @@ export function BrandLogo({
   size = 'md',
   showWordmark = true,
   className = '',
+  siteNameAr,
 }: BrandLogoProps) {
+  const { siteNameAr: liveName } = useSiteBrand()
+  const arabicName = siteNameAr?.trim() || liveName
+
   return (
     <div className={`flex items-center gap-3 ${className}`}>
       <span
@@ -25,7 +33,7 @@ export function BrandLogo({
       {showWordmark ? (
         <div className="min-w-0">
           <p className="truncate text-base font-extrabold leading-tight text-ink">
-            رمق
+            {arabicName}
           </p>
           <p className="truncate text-[11px] font-semibold tracking-wide text-muted">
             RAMAQ Admin

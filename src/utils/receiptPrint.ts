@@ -31,10 +31,13 @@ export type ReceiptPayload = {
 export function buildReceiptPayload(
   order: Order,
   printer: PrinterSettings,
-  site?: Pick<SiteSettings, 'brand_name_ar'> | null,
+  site?: Pick<SiteSettings, 'site_name_ar' | 'brand_name_ar'> | null,
 ): ReceiptPayload {
   return {
-    store_name: site?.brand_name_ar?.trim() || 'رمق',
+    store_name:
+      site?.site_name_ar?.trim() ||
+      site?.brand_name_ar?.trim() ||
+      'الرمق',
     header_note: printer.header_note_ar || '',
     footer_note: printer.footer_note_ar || '',
     paper_width: printer.paper_width,
@@ -143,7 +146,7 @@ function fillReceiptDom(
 export async function printOrderReceipt(
   order: Order,
   printer: PrinterSettings,
-  site?: Pick<SiteSettings, 'brand_name_ar'> | null,
+  site?: Pick<SiteSettings, 'site_name_ar' | 'brand_name_ar'> | null,
 ): Promise<PrintReceiptResult> {
   if (!printer.enabled) {
     return {

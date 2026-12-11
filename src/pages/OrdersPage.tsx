@@ -44,9 +44,10 @@ export function OrdersPage() {
   const [pendingDelete, setPendingDelete] = useState<Order | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [printer, setPrinter] = useState<PrinterSettings | null>(null)
-  const [site, setSite] = useState<Pick<SiteSettings, 'brand_name_ar'> | null>(
-    null,
-  )
+  const [site, setSite] = useState<Pick<
+    SiteSettings,
+    'site_name_ar' | 'brand_name_ar'
+  > | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -59,7 +60,14 @@ export function OrdersPage() {
       ])
       setOrders(orderRows)
       setPrinter(printerRow)
-      setSite(siteRow ? { brand_name_ar: siteRow.brand_name_ar } : null)
+      setSite(
+        siteRow
+          ? {
+              site_name_ar: siteRow.site_name_ar,
+              brand_name_ar: siteRow.brand_name_ar,
+            }
+          : null,
+      )
     } catch (err) {
       setError(friendlyError(err, t('common.error')))
     } finally {

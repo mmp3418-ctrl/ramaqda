@@ -1,4 +1,5 @@
 import {
+  DEFAULT_SITE_NAME_AR,
   DEFAULT_WHATSAPP,
   MAINTENANCE_PRESETS,
   type SiteSettings,
@@ -7,21 +8,22 @@ import {
 
 /** Rich default accessories copy for empty site_settings rows. */
 export const RAMAQ_CONTENT_DEFAULTS: SiteSettingsUpdate = {
-  brand_name_ar: 'رمق',
+  site_name_ar: DEFAULT_SITE_NAME_AR,
+  brand_name_ar: DEFAULT_SITE_NAME_AR,
   brand_name_en: 'RAMAQ',
   hero_badge_ar: 'إكسسوارات مختارة بعناية',
   hero_badge_en: 'Curated accessories',
   hero_title_ar: 'قطع تروي حكايتك',
   hero_title_en: 'Pieces that tell your story',
   hero_subtitle_ar:
-    'اكتشفي مجموعة رمق من القلائد والخواتم والأساور والأقراط — أناقة هادئة، تفاصيل دقيقة، وتسوّق سهل عبر واتساب.',
+    'اكتشفي مجموعة الرمق من القلائد والخواتم والأساور والأقراط — أناقة هادئة، تفاصيل دقيقة، وتسوّق سهل عبر واتساب.',
   hero_subtitle_en:
     'Discover RAMAQ necklaces, rings, bracelets, and earrings — quiet elegance, precise details, and easy WhatsApp shopping.',
   hero_image_url: '',
-  about_title_ar: 'قصّة رمق',
+  about_title_ar: 'قصّة الرمق',
   about_title_en: 'The RAMAQ story',
   about_body_ar:
-    'رمق علامة ليبيّة تقدّم إكسسوارات مختارة بمعايير جودة واضحة: خامات موثوقة، تشطيب نظيف، وتصميم يدوم. نؤمن بأن كل قطعة يجب أن ترافق يومك بثقة وذوق، سواء كانت هدية أو إضافة أساسية لخزانتك.',
+    'الرمق علامة ليبيّة تقدّم إكسسوارات مختارة بمعايير جودة واضحة: خامات موثوقة، تشطيب نظيف، وتصميم يدوم. نؤمن بأن كل قطعة يجب أن ترافق يومك بثقة وذوق، سواء كانت هدية أو إضافة أساسية لخزانتك.',
   about_body_en:
     'RAMAQ is a Libyan brand offering carefully chosen accessories with clear quality standards: reliable materials, clean finishing, and lasting design. Every piece should accompany your day with confidence and taste — as a gift or a wardrobe essential.',
   about_image_url: '',
@@ -56,8 +58,12 @@ export function withContentDefaults(settings: SiteSettings): SiteSettings {
   if (!isSiteContentEmpty(settings)) return settings
   return {
     ...settings,
-    brand_name_ar: settings.brand_name_ar.trim() || RAMAQ_CONTENT_DEFAULTS.brand_name_ar!,
-    brand_name_en: settings.brand_name_en.trim() || RAMAQ_CONTENT_DEFAULTS.brand_name_en!,
+    site_name_ar:
+      settings.site_name_ar.trim() || RAMAQ_CONTENT_DEFAULTS.site_name_ar!,
+    brand_name_ar:
+      settings.brand_name_ar.trim() || RAMAQ_CONTENT_DEFAULTS.brand_name_ar!,
+    brand_name_en:
+      settings.brand_name_en.trim() || RAMAQ_CONTENT_DEFAULTS.brand_name_en!,
     hero_badge_ar: settings.hero_badge_ar.trim() || RAMAQ_CONTENT_DEFAULTS.hero_badge_ar!,
     hero_badge_en: settings.hero_badge_en.trim() || RAMAQ_CONTENT_DEFAULTS.hero_badge_en!,
     hero_title_ar: settings.hero_title_ar.trim() || RAMAQ_CONTENT_DEFAULTS.hero_title_ar!,

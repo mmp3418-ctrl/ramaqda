@@ -4,7 +4,7 @@ export function ReceiptShell() {
     <div id="ramaq-receipt-root" className="ramaq-receipt" aria-hidden="true">
       <div className="receipt-inner">
         <h1 className="receipt-store" data-r="store">
-          رمق
+          الرمق
         </h1>
         <p className="receipt-header" data-r="header" />
         <div className="receipt-rule" />
