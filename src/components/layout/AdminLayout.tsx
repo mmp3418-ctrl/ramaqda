@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { Sidebar } from '@/components/layout/Sidebar'
 import { Topbar } from '@/components/layout/Topbar'
+import { ReceiptShell } from '@/components/receipt/ReceiptShell'
 import { ToastStack } from '@/components/ui/ToastStack'
 import { useLanguage } from '@/context/LanguageContext'
 import type { TranslationKey } from '@/i18n/translations'
@@ -24,6 +25,10 @@ const titles: Record<
   '/orders': {
     title: 'orders.title',
     subtitle: 'orders.subtitle',
+  },
+  '/printer': {
+    title: 'printer.title',
+    subtitle: 'printer.subtitle',
   },
   '/store-status': {
     title: 'storeStatus.title',
@@ -55,6 +60,7 @@ export function AdminLayout() {
         </main>
       </div>
       <ToastStack />
+      <ReceiptShell />
     </div>
   )
 }

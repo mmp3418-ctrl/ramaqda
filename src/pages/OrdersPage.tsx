@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { PackageCheck, Trash2 } from 'lucide-react'
+import { PackageCheck, Printer, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { TextField } from '@/components/ui/Field'
 import { EmptyBlock, ErrorBlock, LoadingBlock } from '@/components/ui/StateBlock'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
 import { deleteOrder, listOrders, updateOrderStatus } from '@/services/orderService'
-import type { Order, OrderStatus } from '@/types/database'
+import { getPrinterSettings } from '@/services/printerService'
+import { getSiteSettings } from '@/services/settingsService'
+import type { Order, OrderStatus, PrinterSettings, SiteSettings } from '@/types/database'
 import { ORDER_STATUSES } from '@/types/database'
 import { friendlyError } from '@/utils/errors'
 import { formatLyd } from '@/utils/money'
+import { printOrderReceipt } from '@/utils/receiptPrint'
 
 type StatusFilter = 'all' | OrderStatus
 
@@ -37,14 +40,26 @@ export function OrdersPage() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   const [orderQuery, setOrderQuery] = useState('')
   const [busyOrderId, setBusyOrderId] = useState<string | null>(null)
+  const [printingOrderId, setPrintingOrderId] = useState<string | null>(null)
   const [pendingDelete, setPendingDelete] = useState<Order | null>(null)
   const [deleting, setDeleting] = useState(false)
+  const [printer, setPrinter] = useState<PrinterSettings | null>(null)
+  const [site, setSite] = useState<Pick<SiteSettings, 'brand_name_ar'> | null>(
+    null,
+  )
 
   const load = useCallback(async () => {
     setLoading(true)
     setError(null)
     try {
-      setOrders(await listOrders())
+      const [orderRows, printerRow, siteRow] = await Promise.all([
+        listOrders(),
+        getPrinterSettings().catch(() => null),
+        getSiteSettings().catch(() => null),
+      ])
+      setOrders(orderRows)
+      setPrinter(printerRow)
+      setSite(siteRow ? { brand_name_ar: siteRow.brand_name_ar } : null)
     } catch (err) {
       setError(friendlyError(err, t('common.error')))
     } finally {
@@ -130,6 +145,23 @@ export function OrdersPage() {
       setDeleting(false)
     }
   }, [load, pendingDelete, push, t])
+
+  const handlePrint = useCallback(
+    async (order: Order) => {
+      setPrintingOrderId(order.id)
+      try {
+        const settings = printer ?? (await getPrinterSettings())
+        if (!printer) setPrinter(settings)
+        const result = await printOrderReceipt(order, settings, site)
+        push(result.message, result.ok ? 'success' : 'error')
+      } catch (err) {
+        push(friendlyError(err, t('orders.printFailed')), 'error')
+      } finally {
+        setPrintingOrderId(null)
+      }
+    },
+    [printer, push, site, t],
+  )
 
   if (loading) return <LoadingBlock label={t('common.loading')} />
   if (error) return <ErrorBlock message={error} onRetry={() => void load()} />
@@ -217,6 +249,15 @@ export function OrdersPage() {
                           >
                             {statusLabel(order.status)}
                           </span>
+                          <Button
+                            variant="secondary"
+                            className="min-h-10 px-2.5"
+                            loading={printingOrderId === order.id}
+                            onClick={() => void handlePrint(order)}
+                          >
+                            <Printer className="size-4" />
+                            {t('orders.printReceipt')}
+                          </Button>
                           <Button
                             variant="ghost"
                             className="min-h-10 px-2 text-danger"

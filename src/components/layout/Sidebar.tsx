@@ -7,6 +7,7 @@ import {
   LogOut,
   MapPinned,
   Package,
+  Printer,
   ShieldAlert,
   Users,
   X,
@@ -40,6 +41,7 @@ const links: Array<{
     perm: 'discounts_and_loyalty',
   },
   { to: '/orders', icon: ClipboardList, key: 'nav.orders', perm: 'orders' },
+  { to: '/printer', icon: Printer, key: 'nav.printer', perm: 'orders' },
   {
     to: '/store-status',
     icon: ShieldAlert,

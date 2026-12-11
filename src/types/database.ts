@@ -176,6 +176,27 @@ export interface LoyaltyLedgerEntry {
   created_at: string
 }
 
+export interface LoyaltyBalance {
+  id: string
+  phone: string
+  customer_name: string
+  points_balance: number
+  total_earned: number
+  total_redeemed: number
+  created_at: string
+  updated_at: string
+}
+
+export type LoyaltyAwardResult = {
+  phone: string
+  customer_name: string
+  delta: number
+  points_balance: number
+  total_earned: number
+  total_redeemed: number
+  ledger_id: string
+}
+
 export interface CustomerPointsSummary {
   phone: string
   customer_name: string
@@ -185,6 +206,23 @@ export interface CustomerPointsSummary {
   orders: number
   last_at: string
 }
+
+export type PrinterPaperWidth = '80mm' | '58mm'
+
+export interface PrinterSettings {
+  id: number
+  enabled: boolean
+  paper_width: PrinterPaperWidth
+  header_note_ar: string
+  footer_note_ar: string
+  print_server_url: string
+  auto_print: boolean
+  updated_at: string
+}
+
+export type PrinterSettingsUpdate = Partial<
+  Omit<PrinterSettings, 'id' | 'updated_at'>
+>
 
 export type OrderStatus =
   | 'pending_review'

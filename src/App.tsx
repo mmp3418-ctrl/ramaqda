@@ -10,6 +10,7 @@ import { DeliveryContactPage } from '@/pages/DeliveryContactPage'
 import { LoginPage } from '@/pages/LoginPage'
 import { OrdersPage } from '@/pages/OrdersPage'
 import { OverviewPage } from '@/pages/OverviewPage'
+import { PrinterPage } from '@/pages/PrinterPage'
 import { ProductsPage } from '@/pages/ProductsPage'
 import { PromotionsPage } from '@/pages/PromotionsPage'
 import { StoreStatusPage } from '@/pages/StoreStatusPage'
@@ -89,6 +90,14 @@ function AppRoutes() {
           element={
             <RequirePerm perm="orders">
               <OrdersPage />
+            </RequirePerm>
+          }
+        />
+        <Route
+          path="printer"
+          element={
+            <RequirePerm perm="orders">
+              <PrinterPage />
             </RequirePerm>
           }
         />

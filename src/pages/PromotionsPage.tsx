@@ -14,6 +14,7 @@ import {
   updateDiscountCode,
 } from '@/services/discountService'
 import {
+  awardPointsByPhone,
   getLoyaltySettings,
   listCustomerPointsSummaries,
   lookupLoyaltyByPhone,
@@ -94,6 +95,13 @@ export function PromotionsPage() {
   const [lookupSummary, setLookupSummary] = useState<CustomerPointsSummary | null>(
     null,
   )
+
+  const [awardPhone, setAwardPhone] = useState('')
+  const [awardName, setAwardName] = useState('')
+  const [awardPoints, setAwardPoints] = useState('')
+  const [awardReason, setAwardReason] = useState('')
+  const [awardBusy, setAwardBusy] = useState(false)
+  const [awardResult, setAwardResult] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -285,6 +293,42 @@ export function PromotionsPage() {
       setLookupBusy(false)
     }
   }, [lookupPhone, push, t])
+
+  const handleAwardPoints = useCallback(async () => {
+    const cleaned = awardPoints.replace(/[^\d+-]/g, '').trim()
+    const delta = Number.parseInt(cleaned, 10)
+    if (!awardPhone.trim()) {
+      push(t('promotions.awardPhoneRequired'), 'error')
+      return
+    }
+    if (!Number.isFinite(delta) || delta === 0) {
+      push(t('promotions.awardPointsInvalid'), 'error')
+      return
+    }
+    setAwardBusy(true)
+    setAwardResult(null)
+    try {
+      const result = await awardPointsByPhone({
+        phone: awardPhone,
+        customer_name: awardName,
+        pointsDelta: delta,
+        reason: awardReason,
+      })
+      const msg = t('promotions.awardSuccess')
+        .replace('{delta}', String(result.delta))
+        .replace('{balance}', String(result.points_balance))
+        .replace('{phone}', result.phone)
+      setAwardResult(msg)
+      push(msg, 'success')
+      setAwardPoints('')
+      setAwardReason('')
+      await load()
+    } catch (err) {
+      push(friendlyError(err, t('common.error')), 'error')
+    } finally {
+      setAwardBusy(false)
+    }
+  }, [awardName, awardPhone, awardPoints, awardReason, load, push, t])
 
   if (loading) return <LoadingBlock label={t('common.loading')} />
   if (error) return <ErrorBlock message={error} onRetry={() => void load()} />
@@ -502,6 +546,55 @@ export function PromotionsPage() {
             ))}
           </div>
         )}
+      </section>
+
+      <section className="panel space-y-4 p-4 sm:p-5">
+        <div>
+          <h2 className="text-base font-extrabold text-ink">
+            {t('promotions.awardTitle')}
+          </h2>
+          <p className="mt-1 text-sm text-ink-soft">{t('promotions.awardHint')}</p>
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <TextField
+            label={t('promotions.awardPhone')}
+            className="tabular-nums"
+            inputMode="tel"
+            value={awardPhone}
+            onChange={(e) => setAwardPhone(e.target.value)}
+            placeholder="0910..."
+            dir="ltr"
+          />
+          <TextField
+            label={t('promotions.awardName')}
+            value={awardName}
+            onChange={(e) => setAwardName(e.target.value)}
+            placeholder={t('promotions.awardNamePlaceholder')}
+          />
+          <TextField
+            label={t('promotions.awardPoints')}
+            className="tabular-nums"
+            inputMode="numeric"
+            value={awardPoints}
+            onChange={(e) => setAwardPoints(e.target.value)}
+            placeholder={t('promotions.awardPointsPlaceholder')}
+            hint={t('promotions.awardPointsHint')}
+          />
+          <TextField
+            label={t('promotions.awardReason')}
+            value={awardReason}
+            onChange={(e) => setAwardReason(e.target.value)}
+            placeholder={t('promotions.awardReasonPlaceholder')}
+          />
+        </div>
+        {awardResult ? (
+          <p className="rounded-md border border-success/30 bg-success/10 px-3 py-2 text-sm font-bold text-success">
+            {awardResult}
+          </p>
+        ) : null}
+        <Button loading={awardBusy} onClick={() => void handleAwardPoints()}>
+          {t('promotions.awardSubmit')}
+        </Button>
       </section>
 
       <section className="panel space-y-4 p-4 sm:p-5">

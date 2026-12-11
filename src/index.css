@@ -153,3 +153,99 @@ html[data-theme="dark"] {
     }
   }
 }
+
+/* Thermal receipt — hidden on screen, printed via @media print */
+.ramaq-receipt {
+  display: none;
+}
+
+.ramaq-receipt .receipt-inner {
+  font-family: var(--font-arabic);
+  color: #000;
+  direction: rtl;
+  text-align: right;
+}
+
+.ramaq-receipt .receipt-store {
+  margin: 0 0 4px;
+  font-size: 18px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.ramaq-receipt .receipt-header,
+.ramaq-receipt .receipt-footer,
+.ramaq-receipt .receipt-notes {
+  margin: 0;
+  font-size: 11px;
+  text-align: center;
+  white-space: pre-wrap;
+}
+
+.ramaq-receipt .receipt-rule {
+  border-top: 1px dashed #000;
+  margin: 8px 0;
+}
+
+.ramaq-receipt .receipt-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 2px 0;
+  font-size: 12px;
+}
+
+.ramaq-receipt .receipt-total {
+  font-weight: 800;
+  font-size: 14px;
+}
+
+.ramaq-receipt .receipt-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 3px 0;
+  font-size: 12px;
+}
+
+.ramaq-receipt .receipt-item-name {
+  min-width: 0;
+  flex: 1;
+}
+
+.ramaq-receipt .receipt-item-meta {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+@media print {
+  body.ramaq-printing-receipt * {
+    visibility: hidden !important;
+  }
+
+  body.ramaq-printing-receipt .ramaq-receipt,
+  body.ramaq-printing-receipt .ramaq-receipt * {
+    visibility: visible !important;
+  }
+
+  body.ramaq-printing-receipt .ramaq-receipt {
+    display: block !important;
+    position: absolute;
+    inset-inline-start: 0;
+    top: 0;
+    width: 80mm;
+    padding: 4mm;
+    background: #fff;
+    color: #000;
+    z-index: 99999;
+  }
+
+  body.ramaq-printing-receipt .ramaq-receipt[data-paper='58mm'] {
+    width: 58mm;
+  }
+
+  @page {
+    margin: 0;
+    size: auto;
+  }
+}
