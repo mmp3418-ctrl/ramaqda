@@ -9,7 +9,7 @@ import { friendlyError } from '@/utils/errors'
 export function LoginPage() {
   const { t } = useLanguage()
   const { login } = useAuth()
-  const [username, setUsername] = useState('admin')
+  const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -41,10 +41,16 @@ export function LoginPage() {
           <p className="mt-1 text-sm text-ink-soft">{t('auth.subtitle')}</p>
         </div>
 
-        <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4 p-5">
+        <form
+          onSubmit={(e) => void handleSubmit(e)}
+          className="space-y-4 p-5"
+          autoComplete="off"
+        >
           <TextField
             label={t('auth.username')}
-            autoComplete="username"
+            placeholder={t('auth.usernamePlaceholder')}
+            autoComplete="off"
+            name="username"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             required
@@ -52,7 +58,9 @@ export function LoginPage() {
           <TextField
             label={t('auth.password')}
             type="password"
-            autoComplete="current-password"
+            placeholder={t('auth.passwordPlaceholder')}
+            autoComplete="off"
+            name="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
@@ -65,9 +73,6 @@ export function LoginPage() {
           <Button type="submit" loading={busy} className="w-full">
             {t('auth.login')}
           </Button>
-          <p className="text-center text-[11px] text-muted">
-            {t('auth.hint')}
-          </p>
         </form>
       </div>
     </div>
