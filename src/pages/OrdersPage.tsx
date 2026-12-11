@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { PackageCheck, Printer, Trash2 } from 'lucide-react'
+import { Eye, PackageCheck, Printer, Trash2 } from 'lucide-react'
+import { ReceiptDocument } from '@/components/receipt/ReceiptDocument'
 import { Button } from '@/components/ui/Button'
 import { TextField } from '@/components/ui/Field'
 import { EmptyBlock, ErrorBlock, LoadingBlock } from '@/components/ui/StateBlock'
@@ -12,7 +13,11 @@ import type { Order, OrderStatus, PrinterSettings, SiteSettings } from '@/types/
 import { ORDER_STATUSES } from '@/types/database'
 import { friendlyError } from '@/utils/errors'
 import { formatLyd } from '@/utils/money'
-import { printOrderReceipt } from '@/utils/receiptPrint'
+import {
+  buildReceiptPayload,
+  printOrderReceipt,
+  type ReceiptPayload,
+} from '@/utils/receiptPrint'
 
 type StatusFilter = 'all' | OrderStatus
 
@@ -41,6 +46,10 @@ export function OrdersPage() {
   const [orderQuery, setOrderQuery] = useState('')
   const [busyOrderId, setBusyOrderId] = useState<string | null>(null)
   const [printingOrderId, setPrintingOrderId] = useState<string | null>(null)
+  const [previewPayload, setPreviewPayload] = useState<ReceiptPayload | null>(
+    null,
+  )
+  const [previewOrder, setPreviewOrder] = useState<Order | null>(null)
   const [pendingDelete, setPendingDelete] = useState<Order | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [printer, setPrinter] = useState<PrinterSettings | null>(null)
@@ -154,14 +163,15 @@ export function OrdersPage() {
     }
   }, [load, pendingDelete, push, t])
 
-  const handlePrint = useCallback(
+  const openReceiptPreview = useCallback(
     async (order: Order) => {
       setPrintingOrderId(order.id)
       try {
         const settings = printer ?? (await getPrinterSettings())
         if (!printer) setPrinter(settings)
-        const result = await printOrderReceipt(order, settings, site)
-        push(result.message, result.ok ? 'success' : 'error')
+        const payload = buildReceiptPayload(order, settings, site)
+        setPreviewOrder(order)
+        setPreviewPayload(payload)
       } catch (err) {
         push(friendlyError(err, t('orders.printFailed')), 'error')
       } finally {
@@ -170,6 +180,27 @@ export function OrdersPage() {
     },
     [printer, push, site, t],
   )
+
+  const closeReceiptPreview = useCallback(() => {
+    setPreviewPayload(null)
+    setPreviewOrder(null)
+  }, [])
+
+  const confirmPrintReceipt = useCallback(async () => {
+    if (!previewOrder) return
+    setPrintingOrderId(previewOrder.id)
+    try {
+      const settings = printer ?? (await getPrinterSettings())
+      if (!printer) setPrinter(settings)
+      const result = await printOrderReceipt(previewOrder, settings, site)
+      push(result.message, result.ok ? 'success' : 'error')
+      if (result.ok) closeReceiptPreview()
+    } catch (err) {
+      push(friendlyError(err, t('orders.printFailed')), 'error')
+    } finally {
+      setPrintingOrderId(null)
+    }
+  }, [closeReceiptPreview, previewOrder, printer, push, site, t])
 
   if (loading) return <LoadingBlock label={t('common.loading')} />
   if (error) return <ErrorBlock message={error} onRetry={() => void load()} />
@@ -261,9 +292,9 @@ export function OrdersPage() {
                             variant="secondary"
                             className="min-h-10 px-2.5"
                             loading={printingOrderId === order.id}
-                            onClick={() => void handlePrint(order)}
+                            onClick={() => void openReceiptPreview(order)}
                           >
-                            <Printer className="size-4" />
+                            <Eye className="size-4" />
                             {t('orders.printReceipt')}
                           </Button>
                           <Button
@@ -351,6 +382,52 @@ export function OrdersPage() {
           )}
         </div>
       </section>
+
+      {previewPayload ? (
+        <div className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center">
+          <button
+            type="button"
+            className="absolute inset-0 bg-scrim/45"
+            onClick={closeReceiptPreview}
+            aria-label={t('common.cancel')}
+          />
+          <div className="relative z-10 flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-t-2xl border border-border-subtle bg-canvas shadow-panel sm:rounded-2xl">
+            <div className="flex items-start justify-between gap-3 border-b border-border-subtle px-4 py-3">
+              <div className="min-w-0">
+                <h3 className="text-base font-extrabold text-ink">
+                  {t('orders.receiptPreview')}
+                </h3>
+                <p className="mt-0.5 text-xs text-ink-soft">
+                  {t('orders.receiptPreviewHint')}
+                </p>
+              </div>
+              <span className="shrink-0 rounded-md bg-brand-soft px-2.5 py-1 text-[11px] font-bold text-brand-dark tabular-nums">
+                {previewPayload.paper_width}
+              </span>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-surface-muted px-3 py-4">
+              <ReceiptDocument payload={previewPayload} mode="preview" />
+            </div>
+            <div className="flex flex-col gap-2 border-t border-border-subtle p-4 sm:flex-row">
+              <Button
+                className="flex-1"
+                loading={printingOrderId === previewOrder?.id}
+                onClick={() => void confirmPrintReceipt()}
+              >
+                <Printer className="size-4" />
+                {t('orders.confirmPrint')}
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={printingOrderId === previewOrder?.id}
+                onClick={closeReceiptPreview}
+              >
+                {t('common.cancel')}
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {pendingDelete ? (
         <div className="fixed inset-0 z-[70] flex items-center justify-center px-4">

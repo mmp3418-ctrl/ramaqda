@@ -154,68 +154,347 @@ html[data-theme="dark"] {
   }
 }
 
-/* Thermal receipt — hidden on screen, printed via @media print */
+/* ─── Editorial receipt / invoice (preview + print) ─── */
 .ramaq-receipt {
+  --receipt-ink: #141a17;
+  --receipt-muted: #5c6b63;
+  --receipt-rule: color-mix(in srgb, #678c7b 42%, #c5d4cc);
+  --receipt-tint: color-mix(in srgb, #678c7b 10%, #ffffff);
+  --receipt-brand: #678c7b;
+  --receipt-paper: #ffffff;
+  box-sizing: border-box;
+  color: var(--receipt-ink);
+  background: var(--receipt-paper);
+  font-family: var(--font-arabic);
+  direction: rtl;
+  text-align: right;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.ramaq-receipt--print {
   display: none;
 }
 
-.ramaq-receipt .receipt-inner {
-  font-family: var(--font-arabic);
-  color: #000;
-  direction: rtl;
-  text-align: right;
+.ramaq-receipt--preview {
+  display: block;
+  width: 100%;
+  max-width: 80mm;
+  margin-inline: auto;
+  border: 1px solid var(--receipt-rule);
+  border-radius: 0.75rem;
+  box-shadow: var(--shadow-panel);
+  overflow: hidden;
+}
+
+.ramaq-receipt--preview[data-paper='58mm'] {
+  max-width: 58mm;
+}
+
+.ramaq-receipt .receipt-sheet {
+  padding: 5mm 4.5mm 6mm;
+}
+
+.ramaq-receipt .receipt-brand {
+  text-align: center;
+  padding-bottom: 3mm;
+}
+
+.ramaq-receipt .receipt-emblem {
+  display: block;
+  margin: 0 auto 2.5mm;
+  color: var(--receipt-brand);
 }
 
 .ramaq-receipt .receipt-store {
-  margin: 0 0 4px;
-  font-size: 18px;
-  font-weight: 800;
-  text-align: center;
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.35;
+  color: var(--receipt-ink);
 }
 
-.ramaq-receipt .receipt-header,
-.ramaq-receipt .receipt-footer,
-.ramaq-receipt .receipt-notes {
-  margin: 0;
+.ramaq-receipt .receipt-brand-en {
+  margin: 1mm 0 0;
+  font-family: var(--font-latin);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--receipt-muted);
+}
+
+.ramaq-receipt .receipt-badge {
+  display: inline-block;
+  margin-top: 2.5mm;
+  padding: 1.2mm 3.5mm;
+  border: 1px solid var(--receipt-brand);
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--receipt-brand);
+  background: var(--receipt-tint);
+}
+
+.ramaq-receipt .receipt-header-note {
+  margin: 2.5mm 0 0;
   font-size: 11px;
-  text-align: center;
+  line-height: 1.55;
+  color: var(--receipt-muted);
   white-space: pre-wrap;
 }
 
-.ramaq-receipt .receipt-rule {
-  border-top: 1px dashed #000;
-  margin: 8px 0;
+.ramaq-receipt .receipt-ornament {
+  height: 1px;
+  margin: 2.5mm auto;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--receipt-rule) 18%,
+    var(--receipt-brand) 50%,
+    var(--receipt-rule) 82%,
+    transparent 100%
+  );
 }
 
-.ramaq-receipt .receipt-line {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 2px 0;
-  font-size: 12px;
+.ramaq-receipt .receipt-ornament--top {
+  width: 72%;
+  margin-bottom: 3mm;
 }
 
-.ramaq-receipt .receipt-total {
-  font-weight: 800;
-  font-size: 14px;
+.ramaq-receipt .receipt-ornament--bottom {
+  width: 88%;
+  margin-top: 3.5mm;
+  margin-bottom: 0;
 }
 
-.ramaq-receipt .receipt-item {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 3px 0;
-  font-size: 12px;
+.ramaq-receipt .receipt-ornament--end {
+  width: 48%;
+  margin-top: 3mm;
+}
+
+.ramaq-receipt .receipt-section-title {
+  margin: 0 0 2mm;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--receipt-brand);
+  letter-spacing: 0.04em;
+}
+
+.ramaq-receipt .receipt-meta,
+.ramaq-receipt .receipt-customer,
+.ramaq-receipt .receipt-items-block,
+.ramaq-receipt .receipt-totals,
+.ramaq-receipt .receipt-notes-block {
+  margin-top: 3.5mm;
+  padding-top: 3mm;
+  border-top: 1px solid var(--receipt-rule);
+}
+
+.ramaq-receipt .receipt-meta-grid,
+.ramaq-receipt .receipt-customer-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2mm;
+}
+
+.ramaq-receipt .receipt-meta-cell,
+.ramaq-receipt .receipt-kv {
+  margin: 0;
+  padding: 2mm 2.2mm;
+  border-radius: 0.35rem;
+  background: var(--receipt-tint);
+  border: 1px solid color-mix(in srgb, var(--receipt-rule) 70%, transparent);
+}
+
+.ramaq-receipt .receipt-kv--full {
+  grid-column: 1 / -1;
+}
+
+.ramaq-receipt .receipt-label {
+  display: block;
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--receipt-muted);
+  margin-bottom: 0.6mm;
+}
+
+.ramaq-receipt .receipt-value {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--receipt-ink);
+  word-break: break-word;
+}
+
+.ramaq-receipt .receipt-status {
+  color: var(--receipt-brand);
+}
+
+.ramaq-receipt .receipt-table-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) 0.55fr 0.85fr 0.95fr;
+  gap: 1mm;
+  padding: 1.6mm 1mm;
+  border-bottom: 1px solid var(--receipt-ink);
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--receipt-muted);
+}
+
+.ramaq-receipt .receipt-table-body {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ramaq-receipt .receipt-table-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) 0.55fr 0.85fr 0.95fr;
+  gap: 1mm;
+  align-items: start;
+  padding: 2.2mm 1mm;
+  border-bottom: 1px solid var(--receipt-rule);
+  font-size: 11px;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.ramaq-receipt .receipt-table-row--empty {
+  grid-template-columns: 1fr;
+  color: var(--receipt-muted);
+  font-size: 10px;
 }
 
 .ramaq-receipt .receipt-item-name {
+  font-weight: 700;
   min-width: 0;
-  flex: 1;
+  overflow-wrap: anywhere;
 }
 
-.ramaq-receipt .receipt-item-meta {
-  flex-shrink: 0;
+.ramaq-receipt .receipt-item-qty,
+.ramaq-receipt .receipt-item-price,
+.ramaq-receipt .receipt-item-total {
   font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.ramaq-receipt .receipt-item-total {
+  font-weight: 700;
+  text-align: start;
+}
+
+.ramaq-receipt .receipt-totals-card {
+  padding: 2.5mm;
+  border: 1px solid var(--receipt-rule);
+  border-radius: 0.45rem;
+  background: color-mix(in srgb, var(--receipt-tint) 70%, #fff);
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.ramaq-receipt .receipt-total-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 3mm;
+  margin: 0 0 1.6mm;
+  font-size: 11px;
+  color: var(--receipt-ink);
+}
+
+.ramaq-receipt .receipt-grand {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 3mm;
+  margin-top: 2mm;
+  padding: 2.4mm 2.2mm;
+  border-radius: 0.35rem;
+  background: var(--receipt-brand);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.ramaq-receipt .receipt-notes {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--receipt-ink);
+  white-space: pre-wrap;
+}
+
+.ramaq-receipt .receipt-footer-block {
+  margin-top: 4mm;
+  padding-top: 3mm;
+  border-top: 1px solid var(--receipt-rule);
+  text-align: center;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.ramaq-receipt .receipt-ref-box {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.8mm;
+  margin-bottom: 2.5mm;
+  padding: 2mm 3.5mm;
+  border: 1px dashed var(--receipt-rule);
+  border-radius: 0.35rem;
+}
+
+.ramaq-receipt .receipt-ref {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.ramaq-receipt .receipt-footer-note {
+  margin: 0 0 2mm;
+  font-size: 11px;
+  line-height: 1.55;
+  color: var(--receipt-muted);
+  white-space: pre-wrap;
+}
+
+.ramaq-receipt .receipt-thanks {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--receipt-ink);
+}
+
+/* Narrow 58mm densification */
+.ramaq-receipt[data-paper='58mm'] .receipt-sheet {
+  padding: 3.5mm 2.5mm 4.5mm;
+}
+
+.ramaq-receipt[data-paper='58mm'] .receipt-store {
+  font-size: 16px;
+}
+
+.ramaq-receipt[data-paper='58mm'] .receipt-emblem {
+  width: 52px;
+  height: 40px;
+}
+
+.ramaq-receipt[data-paper='58mm'] .receipt-meta-grid,
+.ramaq-receipt[data-paper='58mm'] .receipt-customer-grid {
+  grid-template-columns: 1fr;
+}
+
+.ramaq-receipt[data-paper='58mm'] .receipt-table-head,
+.ramaq-receipt[data-paper='58mm'] .receipt-table-row {
+  grid-template-columns: minmax(0, 1.4fr) 0.45fr 0.75fr 0.9fr;
+  font-size: 9.5px;
+  gap: 0.6mm;
+}
+
+.ramaq-receipt[data-paper='58mm'] .receipt-grand {
+  font-size: 11px;
+  padding: 2mm;
 }
 
 @media print {
@@ -223,29 +502,40 @@ html[data-theme="dark"] {
     visibility: hidden !important;
   }
 
-  body.ramaq-printing-receipt .ramaq-receipt,
-  body.ramaq-printing-receipt .ramaq-receipt * {
+  body.ramaq-printing-receipt .ramaq-receipt--print,
+  body.ramaq-printing-receipt .ramaq-receipt--print * {
     visibility: visible !important;
   }
 
-  body.ramaq-printing-receipt .ramaq-receipt {
+  body.ramaq-printing-receipt .ramaq-receipt--print {
     display: block !important;
     position: absolute;
     inset-inline-start: 0;
     top: 0;
     width: 80mm;
-    padding: 4mm;
-    background: #fff;
-    color: #000;
+    max-width: 80mm;
+    margin: 0;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    color: #141a17 !important;
     z-index: 99999;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 
-  body.ramaq-printing-receipt .ramaq-receipt[data-paper='58mm'] {
+  body.ramaq-printing-receipt .ramaq-receipt--print[data-paper='58mm'] {
     width: 58mm;
+    max-width: 58mm;
+  }
+
+  body.ramaq-printing-receipt .ramaq-receipt--preview {
+    display: none !important;
   }
 
   @page {
-    margin: 0;
+    margin: 6mm;
     size: auto;
   }
 }
