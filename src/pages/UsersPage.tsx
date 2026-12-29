@@ -89,6 +89,12 @@ export function UsersPage() {
   const canManageUsers = can('users')
 
   const load = useCallback(async () => {
+    if (!canManageUsers) {
+      setRows([])
+      setError(null)
+      setLoading(false)
+      return
+    }
     setLoading(true)
     setError(null)
     try {
@@ -98,7 +104,7 @@ export function UsersPage() {
     } finally {
       setLoading(false)
     }
-  }, [t])
+  }, [canManageUsers, t])
 
   useEffect(() => {
     void load()

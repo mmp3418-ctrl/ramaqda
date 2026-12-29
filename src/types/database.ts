@@ -60,6 +60,8 @@ export interface Product {
   is_featured: boolean
   is_offer: boolean
   is_active: boolean
+  /** When true the storefront shows the product as unavailable. */
+  is_out_of_stock: boolean
   sort_order: number
   created_at: string
   updated_at: string

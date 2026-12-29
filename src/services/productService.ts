@@ -38,6 +38,7 @@ function normalizeProduct(row: Record<string, unknown>): Product {
     is_featured: asBool(row.is_featured, false),
     is_offer: asBool(row.is_offer, false),
     is_active: row.is_active !== false,
+    is_out_of_stock: asBool(row.is_out_of_stock, false),
     sort_order: asNonNegInt(row.sort_order),
     created_at: asTrimmedString(row.created_at),
     updated_at: asTrimmedString(row.updated_at),
@@ -88,6 +89,9 @@ function toProductPayload(input: ProductInsert | ProductUpdate) {
   }
   if (input.is_offer !== undefined) payload.is_offer = asBool(input.is_offer, false)
   if (input.is_active !== undefined) payload.is_active = asBool(input.is_active, true)
+  if (input.is_out_of_stock !== undefined) {
+    payload.is_out_of_stock = asBool(input.is_out_of_stock, false)
+  }
   if (input.sort_order !== undefined) {
     payload.sort_order = asNonNegInt(input.sort_order)
   }
@@ -135,6 +139,7 @@ export async function createProduct(input: ProductInsert): Promise<Product> {
       is_featured: asBool(input.is_featured, false),
       is_offer: asBool(input.is_offer, false),
       is_active: input.is_active !== false,
+      is_out_of_stock: asBool(input.is_out_of_stock, false),
       sort_order: asNonNegInt(input.sort_order),
       updated_at: nowIso(),
     })
@@ -169,6 +174,31 @@ export async function updateProduct(
 
     const row = assertWrittenRow(data, error, 'تعذر تحديث المنتج')
     return normalizeProduct(row as Record<string, unknown>)
+  })
+}
+
+export async function setProductOutOfStock(
+  id: string,
+  isOutOfStock: boolean,
+): Promise<Product> {
+  return withRetry(async () => {
+    const { data, error } = await supabase
+      .from('products')
+      .update({
+        is_out_of_stock: Boolean(isOutOfStock),
+        updated_at: nowIso(),
+      })
+      .eq('id', id)
+      .select('*')
+      .single()
+
+    throwIfError(error, 'تعذر تحديث حالة التوفر')
+    const row = assertWrittenRow(data, error, 'تعذر تحديث حالة التوفر')
+    const product = normalizeProduct(row as Record<string, unknown>)
+    if (product.is_out_of_stock !== Boolean(isOutOfStock)) {
+      throw new Error('لم يُحفظ وضع نفذت الكمية — أعد المحاولة')
+    }
+    return product
   })
 }
 

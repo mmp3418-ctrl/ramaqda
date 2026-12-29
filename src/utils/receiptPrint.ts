@@ -93,7 +93,7 @@ export function buildReceiptPayload(
     store_name:
       site?.site_name_ar?.trim() ||
       site?.brand_name_ar?.trim() ||
-      'الرمق',
+      'الرَّمَق',
     header_note: printer.header_note_ar || '',
     footer_note: printer.footer_note_ar || '',
     paper_width: printer.paper_width,

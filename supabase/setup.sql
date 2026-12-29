@@ -1,3 +1,6 @@
+-- products.is_out_of_stock boolean not null default false
+-- true = غير متوفر / نفذت الكمية on the storefront; false = موجود
+
 -- Reference schema aligned with the live RAMAQ Supabase project.
 -- Run in the Supabase SQL editor if tables are missing.
 

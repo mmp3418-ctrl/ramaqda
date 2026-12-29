@@ -31,6 +31,7 @@ interface FormState {
   is_featured: boolean
   is_offer: boolean
   is_active: boolean
+  is_out_of_stock: boolean
   sort_order: string
 }
 
@@ -49,6 +50,7 @@ function emptyForm(defaultCategory = ''): FormState {
     is_featured: false,
     is_offer: false,
     is_active: true,
+    is_out_of_stock: false,
     sort_order: '0',
   }
 }
@@ -68,6 +70,7 @@ function fromProduct(product: Product): FormState {
     is_featured: product.is_featured,
     is_offer: product.is_offer,
     is_active: product.is_active,
+    is_out_of_stock: Boolean(product.is_out_of_stock),
     sort_order: String(product.sort_order || 0),
   }
 }
@@ -169,6 +172,7 @@ export function ProductFormModal({
       is_featured: form.is_featured,
       is_offer: isOffer,
       is_active: form.is_active,
+      is_out_of_stock: form.is_out_of_stock,
       sort_order: parseIntInput(form.sort_order) ?? 0,
     }
 
@@ -335,7 +339,7 @@ export function ProductFormModal({
               disabled={saving}
             />
 
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {(
                 [
                   ['is_featured', t('products.featured')],
@@ -357,6 +361,23 @@ export function ProductFormModal({
                 </label>
               ))}
             </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={form.is_out_of_stock}
+              disabled={saving}
+              onClick={() => patch('is_out_of_stock', !form.is_out_of_stock)}
+              className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-md border px-3 text-sm font-bold transition duration-200 disabled:opacity-60 ${
+                form.is_out_of_stock
+                  ? 'border-warning/40 bg-warning/10 text-warning'
+                  : 'border-border-subtle bg-surface-muted text-ink'
+              }`}
+            >
+              <span>نفذت الكمية</span>
+              <span className="text-xs">
+                {form.is_out_of_stock ? 'غير متوفر / نفذت الكمية' : 'موجود'}
+              </span>
+            </button>
             {error ? <p className="text-sm font-semibold text-danger">{error}</p> : null}
           </div>
           <div className="flex gap-2 border-t border-border-subtle px-4 py-3">

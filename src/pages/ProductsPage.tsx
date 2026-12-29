@@ -11,6 +11,7 @@ import {
   createProduct,
   deleteProduct,
   listProducts,
+  setProductOutOfStock,
   updateProduct,
 } from '@/services/productService'
 import type { Category, Product, ProductInsert } from '@/types/database'
@@ -35,22 +36,30 @@ export function ProductsPage() {
   const [priceSaving, setPriceSaving] = useState<string | null>(null)
   const [flagSaving, setFlagSaving] = useState<string | null>(null)
 
+  const applyProductRows = useCallback((rows: Product[]) => {
+    setProducts(rows)
+    const drafts: Record<string, string> = {}
+    for (const row of rows) drafts[row.id] = String(row.price)
+    setPriceDrafts(drafts)
+  }, [])
+
+  const refetchProducts = useCallback(async () => {
+    applyProductRows(await listProducts())
+  }, [applyProductRows])
+
   const load = useCallback(async () => {
     setLoading(true)
     setError(null)
     try {
       const [rows, cats] = await Promise.all([listProducts(), listCategories()])
-      setProducts(rows)
+      applyProductRows(rows)
       setCategories(cats)
-      const drafts: Record<string, string> = {}
-      for (const row of rows) drafts[row.id] = String(row.price)
-      setPriceDrafts(drafts)
     } catch (err) {
       setError(friendlyError(err, t('common.error')))
     } finally {
       setLoading(false)
     }
-  }, [t])
+  }, [applyProductRows, t])
 
   const refreshCategories = useCallback(async () => {
     try {
@@ -86,13 +95,13 @@ export function ProductsPage() {
         if (id) await updateProduct(id, payload)
         else await createProduct(payload)
         push(t('products.saved'), 'success')
-        await load()
+        await refetchProducts()
       } catch (err) {
         push(friendlyError(err, t('common.error')), 'error')
         throw err
       }
     },
-    [load, push, t],
+    [push, refetchProducts, t],
   )
 
   const handleDelete = useCallback(async () => {
@@ -102,13 +111,13 @@ export function ProductsPage() {
       await deleteProduct(pendingDelete.id)
       push(t('products.deleted'), 'success')
       setPendingDelete(null)
-      await load()
+      await refetchProducts()
     } catch (err) {
       push(friendlyError(err, t('common.error')), 'error')
     } finally {
       setDeleting(false)
     }
-  }, [load, pendingDelete, push, t])
+  }, [pendingDelete, push, refetchProducts, t])
 
   const saveQuickPrice = useCallback(
     async (product: Product) => {
@@ -122,14 +131,14 @@ export function ProductsPage() {
       try {
         await updateProduct(product.id, { price: parsed })
         push(t('products.priceUpdated'), 'success')
-        await load()
+        await refetchProducts()
       } catch (err) {
         push(friendlyError(err, t('common.error')), 'error')
       } finally {
         setPriceSaving(null)
       }
     },
-    [load, priceDrafts, push, t],
+    [priceDrafts, push, refetchProducts, t],
   )
 
   const toggleFlag = useCallback(
@@ -139,15 +148,35 @@ export function ProductsPage() {
       try {
         await updateProduct(product.id, { [key]: !product[key] })
         push(t('products.saved'), 'success')
-        await load()
+        await refetchProducts()
       } catch (err) {
         push(friendlyError(err, t('common.error')), 'error')
-        await load()
+        await refetchProducts()
       } finally {
         setFlagSaving(null)
       }
     },
-    [load, push, t],
+    [push, refetchProducts, t],
+  )
+
+  const toggleOutOfStock = useCallback(
+    async (product: Product) => {
+      if (flagSaving) return
+      const next = !product.is_out_of_stock
+      const token = `${product.id}:is_out_of_stock`
+      setFlagSaving(token)
+      try {
+        await setProductOutOfStock(product.id, next)
+        push(t('products.outOfStockSaved'), 'success')
+        await refetchProducts()
+      } catch (err) {
+        push(friendlyError(err, t('common.error')), 'error')
+        await refetchProducts()
+      } finally {
+        setFlagSaving(null)
+      }
+    },
+    [flagSaving, push, refetchProducts, t],
   )
 
   if (loading) return <LoadingBlock label={t('common.loading')} />
@@ -247,6 +276,15 @@ export function ProductsPage() {
                         <p className="mt-1 text-xs font-semibold text-muted">
                           {product.sku || '—'} ·{' '}
                           {product.category_ar || product.category_en || '—'}
+                        </p>
+                        <p
+                          className={`mt-1 text-xs font-bold ${
+                            product.is_out_of_stock ? 'text-warning' : 'text-success'
+                          }`}
+                        >
+                          {product.is_out_of_stock
+                            ? 'غير متوفر / نفذت الكمية'
+                            : 'موجود'}
                         </p>
                       </div>
                       <div className="flex gap-1">
@@ -348,6 +386,28 @@ export function ProductsPage() {
                         )
                       })}
                     </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={product.is_out_of_stock}
+                      disabled={
+                        flagSaving === `${product.id}:is_out_of_stock` ||
+                        Boolean(flagSaving)
+                      }
+                      onClick={() => void toggleOutOfStock(product)}
+                      className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-md border px-3 text-sm font-bold transition duration-200 disabled:opacity-60 ${
+                        product.is_out_of_stock
+                          ? 'border-warning/40 bg-warning/10 text-warning'
+                          : 'border-border-subtle bg-canvas text-ink'
+                      }`}
+                    >
+                      <span>نفذت الكمية</span>
+                      <span className="text-xs">
+                        {product.is_out_of_stock
+                          ? 'غير متوفر / نفذت الكمية'
+                          : 'موجود'}
+                      </span>
+                    </button>
                   </div>
                 </div>
               </article>

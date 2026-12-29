@@ -64,15 +64,41 @@ function normalizeLedger(row: Record<string, unknown>): LoyaltyLedgerEntry {
 }
 
 function normalizeBalance(row: Record<string, unknown>): LoyaltyBalance {
+  const phone = normalizePhone(
+    asTrimmedString(row.phone) || asTrimmedString(row.customer_phone),
+  )
+  const points = asNonNegInt(
+    row.points_balance ?? row.points ?? row.balance,
+  )
   return {
-    id: asTrimmedString(row.id),
-    phone: normalizePhone(asTrimmedString(row.phone)),
-    customer_name: asTrimmedString(row.customer_name),
-    points_balance: asNonNegInt(row.points_balance),
-    total_earned: asNonNegInt(row.total_earned),
+    id: asTrimmedString(row.id) || phone,
+    phone,
+    customer_name:
+      asTrimmedString(row.customer_name) ||
+      asTrimmedString(row.customer_name_ar),
+    points_balance: points,
+    total_earned: asNonNegInt(row.total_earned, points),
     total_redeemed: asNonNegInt(row.total_redeemed),
-    created_at: asTrimmedString(row.created_at),
+    created_at: asTrimmedString(row.created_at) || asTrimmedString(row.updated_at),
     updated_at: asTrimmedString(row.updated_at),
+  }
+}
+
+function toBalanceWrite(input: {
+  phone: string
+  customer_name: string
+  points_balance: number
+  total_earned: number
+  total_redeemed: number
+  updated_at: string
+}): Record<string, unknown> {
+  return {
+    phone: input.phone,
+    customer_name_ar: input.customer_name,
+    points_balance: input.points_balance,
+    total_earned: input.total_earned,
+    total_redeemed: input.total_redeemed,
+    updated_at: input.updated_at,
   }
 }
 
@@ -220,30 +246,74 @@ async function findBalanceByPhone(
   if (isMissingTable(listError)) return null
   throwIfError(listError ?? error, 'تعذر البحث عن رصيد النقاط')
 
-  const match = (rows ?? []).find((row) =>
-    phonesMatch(asTrimmedString((row as Record<string, unknown>).phone), phone) ||
-    phoneMatchKey(asTrimmedString((row as Record<string, unknown>).phone)) ===
-      key,
-  )
+  const match = (rows ?? []).find((row) => {
+    const normalized = normalizeBalance(row as Record<string, unknown>)
+    return (
+      phonesMatch(normalized.phone, phone) ||
+      phoneMatchKey(normalized.phone) === key
+    )
+  })
   return match ? normalizeBalance(match as Record<string, unknown>) : null
+}
+
+async function syncBalancesFromLedger(): Promise<LoyaltyBalance[] | null> {
+  const existing = await listBalancesFromTable()
+  if (existing === null) return null
+
+  const entries = await listLoyaltyLedger(500)
+  const summaries = summarize(entries)
+  if (summaries.length === 0) return existing
+
+  const stamp = nowIso()
+  const missing = summaries.filter(
+    (summary) =>
+      !existing.some((row) => phonesMatch(row.phone, summary.phone)),
+  )
+  if (missing.length === 0) return existing
+
+  const payload = missing.map((summary) =>
+    toBalanceWrite({
+      phone: summary.phone,
+      customer_name: summary.customer_name,
+      points_balance: summary.net,
+      total_earned: summary.earned,
+      total_redeemed: summary.redeemed,
+      updated_at: stamp,
+    }),
+  )
+
+  const { error } = await supabase
+    .from('loyalty_balances')
+    .upsert(payload, { onConflict: 'phone' })
+
+  if (isMissingTable(error) || error) {
+    return existing
+  }
+  return (await listBalancesFromTable()) ?? existing
+}
+
+function summariesFromBalances(
+  balances: LoyaltyBalance[],
+): CustomerPointsSummary[] {
+  return balances
+    .map((row) => ({
+      phone: row.phone,
+      customer_name: row.customer_name,
+      earned: row.total_earned,
+      redeemed: row.total_redeemed,
+      net: row.points_balance,
+      orders: 0,
+      last_at: row.updated_at || row.created_at,
+    }))
+    .sort((a, b) => b.net - a.net)
 }
 
 export async function listCustomerPointsSummaries(): Promise<
   CustomerPointsSummary[]
 > {
-  const balances = await listBalancesFromTable()
+  const balances = await syncBalancesFromLedger()
   if (balances && balances.length > 0) {
-    return balances
-      .map((row) => ({
-        phone: row.phone,
-        customer_name: row.customer_name,
-        earned: row.total_earned,
-        redeemed: row.total_redeemed,
-        net: row.points_balance,
-        orders: 0,
-        last_at: row.updated_at || row.created_at,
-      }))
-      .sort((a, b) => b.net - a.net)
+    return summariesFromBalances(balances)
   }
 
   const entries = await listLoyaltyLedger(500)
@@ -259,6 +329,7 @@ export async function lookupLoyaltyByPhone(phoneRaw: string): Promise<{
   if (!phone) throw new Error('أدخل رقم الهاتف')
 
   return withRetry(async () => {
+    await syncBalancesFromLedger()
     const balance = await findBalanceByPhone(phone)
 
     const { data, error } = await supabase
@@ -319,6 +390,7 @@ export async function awardPointsByPhone(input: {
   const redeemed = delta < 0 ? Math.abs(delta) : 0
 
   return withRetry(async () => {
+    await syncBalancesFromLedger()
     const probe = await listBalancesFromTable()
     const balancesAvailable = probe !== null
     let current =
@@ -386,16 +458,13 @@ export async function awardPointsByPhone(input: {
     let savedBalance: LoyaltyBalance | null = null
 
     if (balancesAvailable) {
-      const balanceId = current?.id || createLocalId()
-      const balancePayload = stripUndefined({
-        id: balanceId,
+      const balancePayload = toBalanceWrite({
         phone,
         customer_name: displayName,
         points_balance: nextBalance,
         total_earned: nextEarned,
         total_redeemed: nextRedeemed,
         updated_at: stamp,
-        created_at: current?.created_at || stamp,
       })
 
       const { data: balanceRow, error: balanceError } = await supabase

@@ -76,75 +76,75 @@ export function ReceiptDocument({
         <header className="receipt-brand">
           <div className="receipt-ornament receipt-ornament--top" aria-hidden />
           <ArchEmblem />
-          <h1 className="receipt-store">{payload.store_name || 'الرمق'}</h1>
+          <h1 className="receipt-store">{payload.store_name || 'الرَّمَق'}</h1>
           <p className="receipt-brand-en">RAMAQ</p>
-          <span className="receipt-badge">فاتورة / واصلة طلب</span>
+          <span className="receipt-badge">فاتورةُ / واصِلةُ طَلَبٍ</span>
           {showHeader ? (
             <p className="receipt-header-note">{payload.header_note}</p>
           ) : null}
           <div className="receipt-ornament receipt-ornament--bottom" aria-hidden />
         </header>
 
-        <section className="receipt-meta" aria-label="بيانات الطلب">
+        <section className="receipt-meta" aria-label="بَياناتُ الطَّلَبِ">
           <div className="receipt-meta-grid">
             <div className="receipt-meta-cell">
-              <span className="receipt-label">رقم الطلب</span>
+              <span className="receipt-label">رَقْمُ الطَّلَبِ</span>
               <span className="receipt-value tabular-nums">{payload.order_code}</span>
             </div>
             <div className="receipt-meta-cell">
-              <span className="receipt-label">التاريخ</span>
+              <span className="receipt-label">التَّاريخُ</span>
               <span className="receipt-value tabular-nums">{payload.date_label}</span>
             </div>
             <div className="receipt-meta-cell">
-              <span className="receipt-label">الوقت</span>
+              <span className="receipt-label">الوَقْتُ</span>
               <span className="receipt-value tabular-nums">{payload.time_label}</span>
             </div>
             <div className="receipt-meta-cell">
-              <span className="receipt-label">الحالة</span>
+              <span className="receipt-label">الحالَةُ</span>
               <span className="receipt-value receipt-status">{payload.status_label}</span>
             </div>
           </div>
         </section>
 
-        <section className="receipt-customer" aria-label="بيانات العميل">
-          <h2 className="receipt-section-title">بيانات العميل</h2>
+        <section className="receipt-customer" aria-label="بَياناتُ العَميلِ">
+          <h2 className="receipt-section-title">بَياناتُ العَميلِ</h2>
           <div className="receipt-customer-grid">
             <p className="receipt-kv">
-              <span className="receipt-label">الاسم</span>
+              <span className="receipt-label">الاسْمُ</span>
               <span className="receipt-value">{payload.customer_name || '—'}</span>
             </p>
             <p className="receipt-kv">
-              <span className="receipt-label">الهاتف</span>
+              <span className="receipt-label">الهاتِفُ</span>
               <span className="receipt-value tabular-nums" dir="ltr">
                 {payload.customer_phone || '—'}
               </span>
             </p>
             <p className="receipt-kv">
-              <span className="receipt-label">المدينة / المنطقة</span>
+              <span className="receipt-label">المَدينَةُ / المِنْطَقَةُ</span>
               <span className="receipt-value">{payload.city || '—'}</span>
             </p>
             {showAddress ? (
               <p className="receipt-kv receipt-kv--full">
-                <span className="receipt-label">العنوان</span>
+                <span className="receipt-label">العُنْوانُ</span>
                 <span className="receipt-value">{payload.address}</span>
               </p>
             ) : null}
           </div>
         </section>
 
-        <section className="receipt-items-block" aria-label="تفاصيل المنتجات">
-          <h2 className="receipt-section-title">تفاصيل المنتجات</h2>
+        <section className="receipt-items-block" aria-label="تَفاصيلُ المُنْتَجاتِ">
+          <h2 className="receipt-section-title">تَفاصيلُ المُنْتَجاتِ</h2>
           <div className="receipt-table">
             <div className="receipt-table-head" aria-hidden>
-              <span>المنتج</span>
-              <span>الكمية</span>
-              <span>السعر</span>
-              <span>الإجمالي</span>
+              <span>المُنْتَجُ</span>
+              <span>الكَمِّيَّةُ</span>
+              <span>السِّعْرُ</span>
+              <span>الإِجْماليُّ</span>
             </div>
             <ul className="receipt-table-body">
               {payload.items.length === 0 ? (
                 <li className="receipt-table-row receipt-table-row--empty">
-                  <span>لا توجد عناصر</span>
+                  <span>لا تُوجَدُ عَناصِرُ</span>
                 </li>
               ) : (
                 payload.items.map((item, idx) => (
@@ -169,23 +169,23 @@ export function ReceiptDocument({
           </div>
         </section>
 
-        <section className="receipt-totals" aria-label="الملخص المالي">
+        <section className="receipt-totals" aria-label="المُلَخَّصُ المالِيُّ">
           <div className="receipt-totals-card">
             <p className="receipt-total-line">
-              <span>المجموع الفرعي</span>
+              <span>المَجْموعُ الفَرْعِيُّ</span>
               <span className="tabular-nums">
                 {formatLyd(payload.subtotal, 'ar')}
               </span>
             </p>
             <p className="receipt-total-line">
-              <span>رسوم التوصيل</span>
+              <span>رُسومُ التَّوْصيلِ</span>
               <span className="tabular-nums">
                 {formatLyd(payload.delivery_fee, 'ar')}
               </span>
             </p>
             {showDiscount ? (
               <p className="receipt-total-line">
-                <span>الخصم</span>
+                <span>الخَصْمُ</span>
                 <span className="tabular-nums">
                   −{formatLyd(payload.discount_amount, 'ar')}
                 </span>
@@ -193,7 +193,7 @@ export function ReceiptDocument({
             ) : null}
             {showLoyalty ? (
               <p className="receipt-total-line">
-                <span>نقاط الولاء</span>
+                <span>نِقاطُ الوَلاءِ</span>
                 <span className="tabular-nums">
                   +{payload.points_earned}
                   {payload.points_redeemed > 0
@@ -204,12 +204,12 @@ export function ReceiptDocument({
             ) : null}
             {showCode ? (
               <p className="receipt-total-line">
-                <span>كود الخصم</span>
+                <span>كودُ الخَصْمِ</span>
                 <span>{payload.applied_code}</span>
               </p>
             ) : null}
             <div className="receipt-grand">
-              <span>الإجمالي النهائي</span>
+              <span>الإِجْماليُّ النِّهائِيُّ</span>
               <span className="tabular-nums">
                 {formatLyd(payload.total_amount, 'ar')}
               </span>
@@ -219,14 +219,14 @@ export function ReceiptDocument({
 
         {showNotes ? (
           <section className="receipt-notes-block">
-            <h2 className="receipt-section-title">ملاحظات</h2>
+            <h2 className="receipt-section-title">مُلاحَظاتٌ</h2>
             <p className="receipt-notes">{payload.notes}</p>
           </section>
         ) : null}
 
         <footer className="receipt-footer-block">
           <div className="receipt-ref-box">
-            <span className="receipt-label">مرجع الواصلة</span>
+            <span className="receipt-label">مَرْجِعُ الواصِلَةِ</span>
             <span className="receipt-ref tabular-nums" dir="ltr">
               {payload.order_code}
             </span>
@@ -234,7 +234,7 @@ export function ReceiptDocument({
           {showFooter ? (
             <p className="receipt-footer-note">{payload.footer_note}</p>
           ) : null}
-          <p className="receipt-thanks">شكراً لتسوقكم من {payload.store_name || 'الرمق'}</p>
+          <p className="receipt-thanks">شُكْراً لِتَسَوُّقِكُمْ مِنْ {payload.store_name || 'الرَّمَق'}</p>
           <div className="receipt-ornament receipt-ornament--end" aria-hidden />
         </footer>
       </div>
